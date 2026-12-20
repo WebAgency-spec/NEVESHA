@@ -4,7 +4,7 @@
 
 CREATE TABLE IF NOT EXISTS watchlists (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
   name TEXT NOT NULL DEFAULT 'My Watchlist',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (user_id, name)
@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS watchlist_items (
 
 CREATE TABLE IF NOT EXISTS simulated_positions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
   ticker TEXT NOT NULL,
   quantity NUMERIC(18, 6) NOT NULL CHECK (quantity > 0),
   average_buy_price NUMERIC(18, 6) NOT NULL CHECK (average_buy_price > 0),
