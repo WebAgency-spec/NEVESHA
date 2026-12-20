@@ -4,7 +4,8 @@ import { authClient } from "./auth-client.js";
 const initialStatus = {
   api: "checking",
   database: "checking",
-  schemaReady: false
+  schemaReady: false,
+  googleOAuthReady: false
 };
 
 function StatusPill({ value }) {
@@ -19,7 +20,7 @@ function StatusPill({ value }) {
   return <span className={`status-pill ${value}`}><i />{label}</span>;
 }
 
-function AuthPanel() {
+function AuthPanel({ googleOAuthReady }) {
   const { data: session, isPending } = authClient.useSession();
   const [mode, setMode] = useState("signin");
   const [name, setName] = useState("");
@@ -40,15 +41,25 @@ function AuthPanel() {
         ? await authClient.signUp.email({ name: name.trim(), email: email.trim(), password })
         : await authClient.signIn.email({ email: email.trim(), password });
 
-      if (result.error) {
-        throw new Error(result.error.message || "Authentication failed.");
-      }
-
+      if (result.error) throw new Error(result.error.message || "Authentication failed.");
       setPassword("");
       setNotice(mode === "signup" ? "Your NEVESHA account is ready." : "You're signed in.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
     } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await authClient.signIn.social({ provider: "google", callbackURL: "/" });
+      if (result?.error) throw new Error(result.error.message || "Google sign-in could not start.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Google sign-in could not start.");
       setBusy(false);
     }
   }
@@ -91,6 +102,12 @@ function AuthPanel() {
           <p className="auth-muted">
             {mode === "signup" ? "Create an account to keep your watchlists and simulated portfolio." : "Sign in to access your personal market workspace."}
           </p>
+          <button className="google-button" type="button" onClick={handleGoogleSignIn} disabled={!googleOAuthReady || busy}>
+            <span className="google-g" aria-hidden="true">G</span>
+            {busy ? "Connecting…" : "Continue with Google"}
+          </button>
+          {!googleOAuthReady && <p className="google-hint">Google sign-in is ready in the code. Add the Google OAuth keys in Render to activate it.</p>}
+          <div className="auth-divider"><span>OR USE EMAIL</span></div>
           <form className="auth-form" onSubmit={handleSubmit}>
             {mode === "signup" && (
               <label>
@@ -147,12 +164,13 @@ export default function App() {
         setStatus({
           api: data.api === "online" ? "online" : "unavailable",
           database: data.database ?? "unavailable",
-          schemaReady: Boolean(data.schemaReady)
+          schemaReady: Boolean(data.schemaReady),
+          googleOAuthReady: Boolean(data.googleOAuthReady)
         });
         setCheckedAt(new Date().toLocaleTimeString());
       } catch {
         if (!active) return;
-        setStatus({ api: "unavailable", database: "unavailable", schemaReady: false });
+        setStatus({ ...initialStatus, api: "unavailable", database: "unavailable" });
       }
     }
 
@@ -216,7 +234,7 @@ export default function App() {
         </div>
       </section>
 
-      <AuthPanel />
+      <AuthPanel googleOAuthReady={status.googleOAuthReady} />
 
       <footer className="footer">
         <span>NEVESHA <span className="muted">/ BUILDING THE FOUNDATION</span></span>

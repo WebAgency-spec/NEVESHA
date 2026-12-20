@@ -31,7 +31,8 @@ app.get("/api/status", async (_req, res) => {
     api: "online",
     database: database.database,
     schemaReady: database.schemaReady,
-    authentication: "better-auth"
+    authentication: "better-auth",
+    googleOAuthReady: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET)
   });
 });
 
