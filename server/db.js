@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 
-const pool = process.env.DATABASE_URL
+export const pool = process.env.DATABASE_URL
   ? new Pool({
       connectionString: process.env.DATABASE_URL,
       max: 4,
@@ -28,7 +28,7 @@ export async function initializeDatabase() {
   const schema = await readFile(schemaUrl, "utf8");
   await pool.query(schema);
   schemaReady = true;
-  console.log("Neon connected and NEVESHA schema is ready.");
+  console.log("Neon connected and NEVESHA application tables are ready.");
   return true;
 }
 
@@ -37,10 +37,7 @@ export async function getDatabaseStatus() {
 
   try {
     await pool.query("SELECT 1");
-    return {
-      database: "connected",
-      schemaReady
-    };
+    return { database: "connected", schemaReady };
   } catch (error) {
     console.error("Neon connection check failed:", error.message);
     return { database: "unavailable", schemaReady: false };
