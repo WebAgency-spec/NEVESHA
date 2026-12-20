@@ -1,15 +1,10 @@
--- NEVESHA initial schema. Safe to run repeatedly.
-CREATE TABLE IF NOT EXISTS users (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  email TEXT NOT NULL UNIQUE,
-  password_hash TEXT NOT NULL,
-  display_name TEXT NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+-- NEVESHA application tables.
+-- Better Auth creates and manages its own user/session/account/verification tables.
+-- This file only creates market-workspace data tables.
 
 CREATE TABLE IF NOT EXISTS watchlists (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
   name TEXT NOT NULL DEFAULT 'My Watchlist',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (user_id, name)
@@ -25,7 +20,7 @@ CREATE TABLE IF NOT EXISTS watchlist_items (
 
 CREATE TABLE IF NOT EXISTS simulated_positions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
   ticker TEXT NOT NULL,
   quantity NUMERIC(18, 6) NOT NULL CHECK (quantity > 0),
   average_buy_price NUMERIC(18, 6) NOT NULL CHECK (average_buy_price > 0),
