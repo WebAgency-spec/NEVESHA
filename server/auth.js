@@ -9,6 +9,11 @@ export const auth = betterAuth({
     minPasswordLength: 8,
     maxPasswordLength: 128
   },
+  advanced: {
+    database: {
+      generateId: "uuid"
+    }
+  },
   trustedOrigins: process.env.BETTER_AUTH_URL
     ? [process.env.BETTER_AUTH_URL]
     : undefined
