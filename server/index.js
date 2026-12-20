@@ -3,7 +3,10 @@ import express from "express";
 import helmet from "helmet";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { getDatabaseStatus, initializeDatabase } from "./db.js";
+import { getMigrations } from "better-auth/db/migration";
+import { toNodeHandler } from "better-auth/node";
+import { auth } from "./auth.js";
+import { getDatabaseStatus, initializeDatabase, pool } from "./db.js";
 
 const app = express();
 const port = Number(process.env.PORT) || 10000;
@@ -12,6 +15,10 @@ const distDir = path.resolve(currentDir, "../dist");
 
 app.disable("x-powered-by");
 app.use(helmet());
+
+// Better Auth must receive the raw request body, so mount it before express.json().
+app.all("/api/auth/*splat", toNodeHandler(auth));
+
 app.use(express.json({ limit: "20kb" }));
 
 app.get("/api/health", (_req, res) => {
@@ -23,7 +30,8 @@ app.get("/api/status", async (_req, res) => {
   res.json({
     api: "online",
     database: database.database,
-    schemaReady: database.schemaReady
+    schemaReady: database.schemaReady,
+    authentication: "better-auth"
   });
 });
 
@@ -37,10 +45,18 @@ app.get(/.*/, (_req, res) => {
 });
 
 async function start() {
-  try {
-    await initializeDatabase();
-  } catch (error) {
-    console.error("Database initialization failed:", error.message);
+  if (pool) {
+    try {
+      const { runMigrations } = await getMigrations(auth.options);
+      await runMigrations();
+      console.log("Better Auth database tables are ready.");
+
+      await initializeDatabase();
+    } catch (error) {
+      console.error("Database initialization failed:", error.message);
+    }
+  } else {
+    console.warn("DATABASE_URL is missing. Authentication and saved data need Neon setup.");
   }
 
   app.listen(port, "0.0.0.0", () => {
