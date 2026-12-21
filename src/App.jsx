@@ -430,7 +430,8 @@ function App() {
         </div>
       </header>
 
-      {experience === "simple" && <FriendlyGuide/>}\n      <div className="dashboard-content" id="overview">
+      {experience === "simple" && <FriendlyGuide/>}
+      <div className="dashboard-content" id="overview">
         <section className="welcome-row">
           <div><p className="eyebrow">MONDAY, YOUR MARKET BRIEFING</p><h1>Market overview<span>.</span></h1><p className="subheading">A focused view of the markets that matter.</p></div>
           <button className="refresh-button" onClick={loadMarket} disabled={refreshing}><Activity size={15} className={refreshing ? "spin" : ""}/>{refreshing ? "Refreshing" : "Refresh data"}</button>
