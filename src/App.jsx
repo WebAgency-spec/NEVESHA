@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity, ArrowDownRight, ArrowUpRight, Bell, ChevronDown, CircleHelp, Globe2,
   LayoutDashboard, LogOut, LockKeyhole, Mail, Menu, Plus, Search, Settings2,
-  Star, TrendingUp, X, ArrowRight, Eye, EyeOff
+  Star, TrendingUp, X, ArrowRight, Eye, EyeOff, Fuel, MapPin, Coins
 } from "lucide-react";
 import { authClient } from "./auth-client.js";
 
@@ -341,6 +341,10 @@ function App() {
   };
   const [indexes, setIndexes] = useState([]);
   const [commodities, setCommodities] = useState([]);
+  const [dailyPrices, setDailyPrices] = useState(null);
+  const [dailyCity, setDailyCity] = useState("Hyderabad");
+  const [dailyLoading, setDailyLoading] = useState(false);
+  const [dailyError, setDailyError] = useState("");
   const [usdInr, setUsdInr] = useState(null);
   const [watchlist, setWatchlist] = useState([]);
   const [activeSymbol, setActiveSymbol] = useState("RELIANCE.NS");
@@ -385,6 +389,24 @@ function App() {
 
   useEffect(() => { loadMarket(); const id = setInterval(loadMarket, 60000); return () => clearInterval(id); }, [loadMarket]);
 
+  const loadDailyPrices = useCallback(async (city = dailyCity) => {
+    setDailyLoading(true); setDailyError("");
+    try {
+      const response = await fetch(`/api/daily-prices?city=${encodeURIComponent(city)}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Daily prices are unavailable.");
+      setDailyPrices(data);
+    } catch (err) { setDailyError(err.message || "Could not load daily prices."); }
+    finally { setDailyLoading(false); }
+  }, [dailyCity]);
+
+  useEffect(() => {
+    if (activeView !== "daily-prices") return;
+    loadDailyPrices();
+    const timer = setInterval(() => loadDailyPrices(), 10 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, [activeView, loadDailyPrices]);
+
   useEffect(() => {
     let live = true;
     getQuote(activeSymbol).then(data => { if (live) setActiveQuote(data); }).catch(err => { if (live) setActiveQuote(null); });
@@ -421,7 +443,7 @@ function App() {
   const positive = Number(activeQuote?.changePercent || 0) >= 0;
   const movers = useMemo(() => watchlist.filter(item => !item.unavailable).sort((a,b) => (b.changePercent || 0) - (a.changePercent || 0)), [watchlist]);
   const visibleIndexes = activeView === "markets" ? indexes : indexes.slice(0, 4);
-  const viewTitles = { overview: "Market overview", watchlist: "Your watchlist", markets: "Global markets", movers: "Market movers", commodities: "Commodities" };
+  const viewTitles = { overview: "Market overview", watchlist: "Your watchlist", markets: "Global markets", movers: "Market movers", commodities: "Commodities", "daily-prices": "Daily prices" };
 
   if (isPending) return <div className="auth-loading"><img className="brand-image loading-brand-image" src="/nevesha-icon.png" alt="" /><p>Preparing your NEVESHA workspace…</p></div>;
   if (!session && !experience) return <ExperienceScreen onChoose={chooseExperience} />;
@@ -433,7 +455,7 @@ function App() {
       <a className="side-brand" href="/"><img className="brand-image side-brand-image" src="/nevesha-icon.png" alt="" /><span>NEVESHA</span></a>
       <div className="workspace-label">WORKSPACE <ChevronDown size={13}/></div>
       <nav className="side-nav">
-        {[{id:"overview",label:"Overview",icon:LayoutDashboard},{id:"watchlist",label:"Watchlist",icon:Star},{id:"markets",label:"Markets",icon:Globe2},{id:"movers",label:"Market movers",icon:TrendingUp},{id:"commodities",label:"Commodities",icon:Activity}].map(item => { const Icon=item.icon; return <button key={item.id} type="button" className={`nav-link ${activeView===item.id?"selected":""}`} onClick={() => { setActiveView(item.id); setMobileNav(false); }}><Icon size={17}/>{item.label}</button>; })}
+        {[{id:"overview",label:"Overview",icon:LayoutDashboard},{id:"watchlist",label:"Watchlist",icon:Star},{id:"markets",label:"Markets",icon:Globe2},{id:"movers",label:"Market movers",icon:TrendingUp},{id:"commodities",label:"Commodities",icon:Activity},{id:"daily-prices",label:"Daily prices",icon:Fuel}].map(item => { const Icon=item.icon; return <button key={item.id} type="button" className={`nav-link ${activeView===item.id?"selected":""}`} onClick={() => { setActiveView(item.id); setMobileNav(false); }}><Icon size={17}/>{item.label}</button>; })}
       </nav>
       <div className="side-bottom">
         <div className="side-note"><span className="live-indicator"/> MARKET DATA <small>Source availability varies</small></div>
@@ -457,8 +479,8 @@ function App() {
       {experience === "simple" && activeView === "overview" && <FriendlyGuide/>}
       <div className="dashboard-content" id="overview">
         <section className="welcome-row">
-          <div><p className="eyebrow">NEVESHA / MARKET INTELLIGENCE</p><h1>{viewTitles[activeView]}<span>.</span></h1><p className="subheading">{activeView==="watchlist"?"Keep the companies you follow in one focused place.":activeView==="markets"?"A wider view of benchmark indices across major exchanges.":activeView==="movers"?"See which saved symbols are moving the most today.":activeView==="commodities"?"Explore global metal benchmarks and material pricing context.":"A clear snapshot of the markets, without the noise."}</p></div>
-          <button className="refresh-button" onClick={loadMarket} disabled={refreshing}><Activity size={15} className={refreshing ? "spin" : ""}/>{refreshing ? "Refreshing" : "Refresh data"}</button>
+          <div><p className="eyebrow">NEVESHA / MARKET INTELLIGENCE</p><h1>{viewTitles[activeView]}<span>.</span></h1><p className="subheading">{activeView==="watchlist"?"Keep the companies you follow in one focused place.":activeView==="markets"?"A wider view of benchmark indices across major exchanges.":activeView==="movers"?"See which saved symbols are moving the most today.":activeView==="commodities"?"Explore global metal benchmarks and material pricing context.":activeView==="daily-prices"?"Everyday fuel and material prices, with city and source details.":"A clear snapshot of the markets, without the noise."}</p></div>
+          <button className="refresh-button" onClick={() => activeView === "daily-prices" ? loadDailyPrices() : loadMarket()} disabled={activeView === "daily-prices" ? dailyLoading : refreshing}><Activity size={15} className={(activeView === "daily-prices" ? dailyLoading : refreshing) ? "spin" : ""}/>{(activeView === "daily-prices" ? dailyLoading : refreshing) ? "Refreshing" : "Refresh data"}</button>
         </section>
 
         {(activeView === "overview" || activeView === "markets") && <section className="market-board" id="markets">
@@ -466,6 +488,35 @@ function App() {
           <div className="market-table-wrap"><table className="market-table"><thead><tr><th>INDEX</th><th>EXCHANGE</th><th>LAST VALUE</th><th>DAY CHANGE</th><th>DETAIL</th></tr></thead><tbody>
             {visibleIndexes.map(item => <tr key={item.symbol} onClick={() => { setActiveSymbol(item.symbol); setActiveView("overview"); }}><td><b>{item.name}</b><small>{item.market.split("·")[1]?.trim() || item.market}</small></td><td>{item.market.split("·")[0]?.trim() || "GLOBAL"}</td><td className="market-last">{item.quote ? item.quote.price.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : "—"} <small>{item.quote?.currency || ""}</small></td><td>{item.quote ? <Change value={item.quote.changePercent}/> : <span className="muted">Unavailable</span>}</td><td><button className="market-detail-link" onClick={event => { event.stopPropagation(); setActiveSymbol(item.symbol); setActiveView("overview"); }}>View chart <ArrowRight size={13}/></button></td></tr>)}
           </tbody></table></div>
+        </section>}
+
+
+        {activeView === "daily-prices" && <section className="daily-prices-page">
+          <div className="daily-toolbar">
+            <div><p className="eyebrow">EVERYDAY PRICE TRACKER</p><h2>Fuel, metals & raw materials</h2><p>Local retail rates and global commodity benchmarks, kept separate so units are clear.</p></div>
+            <label className="daily-city-picker"><MapPin size={15}/><span>LOCATION</span><select value={dailyCity} onChange={event => setDailyCity(event.target.value)}><option>Hyderabad</option><option>Delhi</option><option>Mumbai</option><option>Bengaluru</option><option>Chennai</option><option>Kolkata</option><option>Pune</option><option>Ahmedabad</option></select></label>
+          </div>
+          {dailyError && <div className="notice-bar">{dailyError}</div>}
+          <section className="daily-group">
+            <div className="daily-group-heading"><div><span className="daily-group-number">01</span><div><p className="eyebrow">AT THE PUMP</p><h3>Fuel prices</h3></div></div><span>₹ / litre · {dailyPrices?.city || dailyCity}</span></div>
+            <div className="daily-price-grid">
+              {["petrol","diesel"].map(fuel => { const item=dailyPrices?.fuel?.[fuel]; return <article className="daily-price-card" key={fuel}><div className="daily-card-top"><span className="daily-card-icon"><Fuel size={17}/></span><span className="daily-tag">RETAIL · INDIA</span></div><p>{fuel === "petrol" ? "Petrol" : "Diesel"}</p><strong>{item?.price != null ? `₹${Number(item.price).toFixed(2)}` : "—"}</strong><small>per litre</small><div className="daily-card-foot">{item ? `Daily city rate · ${dailyPrices?.city}` : "No city rate returned by provider"}</div></article>; })}
+            </div>
+          </section>
+          <section className="daily-group">
+            <div className="daily-group-heading"><div><span className="daily-group-number">02</span><div><p className="eyebrow">PRECIOUS METALS</p><h3>Gold & silver</h3></div></div><span>City-wise indicative rates</span></div>
+            <div className="daily-price-grid">
+              <article className="daily-price-card metal-card"><div className="daily-card-top"><span className="daily-card-icon"><Coins size={17}/></span><span className="daily-tag">24K · 22K · 18K</span></div><p>Gold · 24 karat</p><strong>{dailyPrices?.gold?.price != null ? `₹${Number(dailyPrices.gold.price).toLocaleString("en-IN",{maximumFractionDigits:2})}` : "—"}</strong><small>per gram · 24K</small><div className="daily-karat-row"><span>22K <b>{dailyPrices?.gold?.details?.price_22k != null ? `₹${Number(dailyPrices.gold.details.price_22k).toLocaleString("en-IN")}/g` : "—"}</b></span><span>18K <b>{dailyPrices?.gold?.details?.price_18k != null ? `₹${Number(dailyPrices.gold.details.price_18k).toLocaleString("en-IN")}/g` : "—"}</b></span></div></article>
+              <article className="daily-price-card metal-card"><div className="daily-card-top"><span className="daily-card-icon"><Coins size={17}/></span><span className="daily-tag">CITY RATE</span></div><p>Silver</p><strong>{dailyPrices?.silver?.price != null ? `₹${Number(dailyPrices.silver.price).toLocaleString("en-IN",{maximumFractionDigits:2})}` : "—"}</strong><small>{dailyPrices?.silver?.unit?.replaceAll("_"," ") || "unit unavailable"}</small><div className="daily-card-foot">Indicative city rate · {dailyPrices?.city || dailyCity}</div></article>
+            </div>
+          </section>
+          <section className="daily-group">
+            <div className="daily-group-heading"><div><span className="daily-group-number">03</span><div><p className="eyebrow">GLOBAL RAW MATERIALS</p><h3>Industrial benchmarks</h3></div></div><span>International futures · USD</span></div>
+            <div className="daily-benchmark-table"><div className="daily-benchmark-head"><span>MATERIAL</span><span>REFERENCE</span><span>LAST PRICE</span><span>UNIT</span></div>
+              {(dailyPrices?.benchmarks || [{name:"Iron ore",category:"62% Fe · global benchmark",unit:"USD / dry metric ton"},{name:"Copper",category:"COMEX futures",unit:"USD / lb"},{name:"Crude oil",category:"WTI futures",unit:"USD / barrel"}]).map(item => <div className="daily-benchmark-row" key={item.name}><b>{item.name}</b><span>{item.category}</span><strong>{item.quote ? `${item.quote.currency} ${Number(item.quote.price).toLocaleString("en-US",{maximumFractionDigits:2})}` : "Unavailable"}</strong><small>{item.unit}</small></div>)}
+            </div>
+          </section>
+          <div className="daily-data-note"><span>DATA & FRESHNESS</span><p>Fuel and city-wise precious-metal rates: API Mitra, refreshed by its provider several times daily. Global industrial benchmarks: Yahoo Finance futures data and may be delayed. A dash means the provider did not return a quote; NEVESHA never fills missing prices with estimates.</p><div><a href="https://www.apimitra.in/" target="_blank" rel="noreferrer">API Mitra ↗</a><a href="https://finance.yahoo.com/" target="_blank" rel="noreferrer">Yahoo Finance ↗</a></div>{dailyPrices?.fetchedAt && <small>NEVESHA checked {new Date(dailyPrices.fetchedAt).toLocaleString("en-IN")}</small>}</div>
         </section>}
 
         {activeView === "commodities" && <section className="commodity-section" id="commodities"><div className="commodity-heading"><div><p className="eyebrow">GLOBAL COMMODITIES</p><h2>Precious metals & materials</h2></div><span>Market-linked futures · USD</span></div><div className="commodity-grid">{commodities.map(item => <article className="commodity-card" key={item.symbol}><div><span>{item.name}</span><small>{item.market}</small></div><strong>{item.quote ? item.quote.price.toLocaleString("en-US",{maximumFractionDigits:2}) : "—"}</strong><div>{item.quote ? <Change value={item.quote.changePercent}/> : <span className="muted">Quote unavailable</span>}<small>{item.quote?.currency || "USD"}{usdInr && item.quote ? ` · ≈ ₹${(item.quote.price * usdInr).toLocaleString("en-IN",{maximumFractionDigits:0})}/oz` : ""}</small></div></article>)}<article className="commodity-card diamond-card"><div><span>Diamonds</span><small>GLOBAL · PRICE GUIDANCE</small></div><strong>Price varies</strong><p>No single live spot price. Valuation depends on cut, colour, clarity, carat, certification and market.</p><a href="https://www.gia.edu/diamond-quality-factor" target="_blank" rel="noreferrer">Understand diamond grading ↗</a></article></div><p className="commodity-footnote">Gold and silver futures are indicative global benchmarks, not local jewellery retail prices. Quotes may be delayed. Diamond values are not represented as live exchange prices.</p></section>}
