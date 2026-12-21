@@ -135,6 +135,70 @@ app.get("/api/market/quote", async (req, res) => {
   }
 });
 
+
+const dailyPriceCache = new Map();
+const DAILY_PRICE_CITIES = ["Hyderabad", "Delhi", "Mumbai", "Bengaluru", "Chennai", "Kolkata", "Pune", "Ahmedabad"];
+
+async function apiMitraJson(endpoint) {
+  const response = await fetch(`https://api.apimitra.in${endpoint}`, { headers: { "Accept": "application/json" }, signal: AbortSignal.timeout(9000) });
+  if (!response.ok) throw new Error(`Daily prices provider returned ${response.status}`);
+  return response.json();
+}
+
+async function yahooBenchmark(symbol) {
+  const payload = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=5m`);
+  const result = payload.chart?.result?.[0];
+  const meta = result?.meta || {};
+  const price = Number(meta.regularMarketPrice);
+  if (!Number.isFinite(price)) throw new Error("Benchmark quote unavailable");
+  const previous = Number(meta.chartPreviousClose ?? meta.previousClose ?? price);
+  return { symbol, price, currency: meta.currency || "USD", changePct: previous ? ((price - previous) / previous) * 100 : 0, fetchedAt: new Date().toISOString(), provider: "Yahoo Finance" };
+}
+
+app.get("/api/daily-prices", async (req, res) => {
+  const requestedCity = String(req.query.city || "Hyderabad").trim().toLowerCase();
+  const city = DAILY_PRICE_CITIES.find(value => value.toLowerCase() === requestedCity);
+  if (!city) return res.status(400).json({ error: "Choose a supported city." });
+  const cacheKey = city.toLowerCase();
+  const cached = dailyPriceCache.get(cacheKey);
+  if (cached && Date.now() - cached.time < 10 * 60_000) return res.json(cached.data);
+
+  const [fuelResult, goldResult, silverResult, ironResult, copperResult, oilResult] = await Promise.allSettled([
+    apiMitraJson(`/fuel?city=${encodeURIComponent(city)}`),
+    apiMitraJson(`/commodities?metal=gold&city=${encodeURIComponent(city)}`),
+    apiMitraJson(`/commodities?metal=silver&city=${encodeURIComponent(city)}`),
+    yahooBenchmark("TIO=F"),
+    yahooBenchmark("HG=F"),
+    yahooBenchmark("CL=F")
+  ]);
+  const fuelPayload = fuelResult.status === "fulfilled" ? fuelResult.value : null;
+  const fuel = fuelPayload?.price || fuelPayload?.data?.[0] || null;
+  const gold = goldResult.status === "fulfilled" ? (goldResult.value.data?.[0] || null) : null;
+  const silver = silverResult.status === "fulfilled" ? (silverResult.value.data?.[0] || null) : null;
+  const data = {
+    city,
+    fetchedAt: new Date().toISOString(),
+    fuel: fuel ? {
+      petrol: fuel.petrol || null,
+      diesel: fuel.diesel || null,
+      updatedAt: fuel.updated_at || fuelPayload?.fetched_at || null
+    } : null,
+    gold: gold ? { price: Number(gold.price), unit: gold.unit || "per_gram_24k", changePct: Number(gold.change_pct || 0), details: gold.details || {}, updatedAt: gold.updated_at || null } : null,
+    silver: silver ? { price: Number(silver.price), unit: silver.unit || "per_kg", changePct: Number(silver.change_pct || 0), updatedAt: silver.updated_at || null } : null,
+    benchmarks: [
+      { name: "Iron ore", category: "62% Fe · global benchmark", quote: ironResult.status === "fulfilled" ? ironResult.value : null, unit: "USD / dry metric ton" },
+      { name: "Copper", category: "COMEX futures", quote: copperResult.status === "fulfilled" ? copperResult.value : null, unit: "USD / lb" },
+      { name: "Crude oil", category: "WTI futures", quote: oilResult.status === "fulfilled" ? oilResult.value : null, unit: "USD / barrel" }
+    ],
+    sources: { localRates: "API Mitra · city-wise daily data", globalBenchmarks: "Yahoo Finance · futures data" }
+  };
+  if (!data.fuel && !data.gold && !data.silver && data.benchmarks.every(item => !item.quote)) {
+    return res.status(502).json({ error: "Daily price providers are temporarily unavailable. Please try again shortly." });
+  }
+  dailyPriceCache.set(cacheKey, { time: Date.now(), data });
+  res.json(data);
+});
+
 app.use("/api", (_req, res) => res.status(404).json({ error: "API route not found" }));
 app.use(express.static(distDir));
 app.get(/.*/, (_req, res) => res.sendFile(path.join(distDir, "index.html")));
