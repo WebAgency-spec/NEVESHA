@@ -16,7 +16,38 @@ const marketCache = new Map();
 const CACHE_MS = 20000;
 
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
 app.use(helmet());
+
+const apiRateBuckets = new Map();
+function apiRateLimit({ windowMs = 60_000, max = 30, message = "Too many requests. Please try again shortly." } = {}) {
+  return (req, res, next) => {
+    const key = req.ip || req.socket.remoteAddress || "unknown";
+    const now = Date.now();
+    let bucket = apiRateBuckets.get(key);
+    if (!bucket || now - bucket.start >= windowMs) {
+      bucket = { start: now, count: 0 };
+      apiRateBuckets.set(key, bucket);
+    }
+    bucket.count += 1;
+    if (apiRateBuckets.size > 10_000) {
+      for (const [ip, entry] of apiRateBuckets) {
+        if (now - entry.start >= windowMs) apiRateBuckets.delete(ip);
+      }
+    }
+    res.set("RateLimit-Limit", String(max));
+    res.set("RateLimit-Remaining", String(Math.max(0, max - bucket.count)));
+    res.set("RateLimit-Reset", String(Math.ceil((bucket.start + windowMs) / 1000)));
+    if (bucket.count > max) {
+      res.set("Retry-After", String(Math.ceil((bucket.start + windowMs - now) / 1000)));
+      return res.status(429).json({ error: message });
+    }
+    next();
+  };
+}
+
+const marketApiLimit = apiRateLimit({ max: 40, message: "Market data request limit reached. Please wait a minute." });
+const ratesApiLimit = apiRateLimit({ max: 30, message: "Rates request limit reached. Please wait a minute." });
 app.all("/api/auth/*splat", toNodeHandler(auth));
 app.use(express.json({ limit: "20kb" }));
 
@@ -24,7 +55,7 @@ app.get("/api/health", (_req, res) => res.status(200).json({ status: "ok", servi
 
 const supportWindows = new Map();
 function supportRateLimit(req, res, next) {
-  const key = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+  const key = req.ip || req.socket.remoteAddress || "unknown";
   const now = Date.now(); const windowMs = 60_000; const current = supportWindows.get(key) || { start: now, count: 0 };
   if (now - current.start > windowMs) { current.start = now; current.count = 0; }
   current.count += 1; supportWindows.set(key, current);
@@ -78,7 +109,7 @@ async function yahooJson(url) {
   return response.json();
 }
 
-app.get("/api/market/search", async (req, res) => {
+app.get("/api/market/search", marketApiLimit, async (req, res) => {
   const query = String(req.query.q || "").trim().slice(0, 80);
   if (query.length < 2) return res.json({ results: [] });
   try {
@@ -96,7 +127,7 @@ app.get("/api/market/search", async (req, res) => {
   }
 });
 
-app.get("/api/market/quote", async (req, res) => {
+app.get("/api/market/quote", marketApiLimit, async (req, res) => {
   const symbol = String(req.query.symbol || "").trim().toUpperCase();
   if (!/^[A-Z0-9.^=_-]{1,24}$/.test(symbol)) return res.status(400).json({ error: "A valid market symbol is required." });
   const cached = marketCache.get(symbol);
@@ -224,9 +255,9 @@ async function dailyPricesHandler(req, res) {
   }
 }
 
-app.get("/api/daily-prices", dailyPricesHandler);
-app.get("/api/rates", dailyPricesHandler);
-app.get("/api/rates/docs", (_req, res) => res.json({
+app.get("/api/daily-prices", ratesApiLimit, dailyPricesHandler);
+app.get("/api/rates", ratesApiLimit, dailyPricesHandler);
+app.get("/api/rates/docs", ratesApiLimit, (_req, res) => res.json({
   name: "NEVESHA Rates API",
   version: "v1",
   description: "Normalized market and daily-price data. Values are returned only when a provider supplies a valid quote.",
@@ -246,25 +277,25 @@ app.get("/api/rates/docs", (_req, res) => res.json({
     "Gold and silver are not estimated or filled with placeholder values."
   ]
 }));
-app.get("/api/rates/fuel", async (req, res) => {
+app.get("/api/rates/fuel", ratesApiLimit, async (req, res) => {
   const requestedCity = String(req.query.city || "Hyderabad").trim().toLowerCase();
   const city = DAILY_PRICE_CITIES.find(value => value.toLowerCase() === requestedCity);
   if (!city) return res.status(400).json({ error: "Choose a supported city." });
   const data = await buildDailyPrices(city);
   res.json({ city, fuel: data.fuel, providerStatus: { fuel: data.providerStatus.fuel }, source: data.sources.fuel, fetchedAt: data.fetchedAt });
 });
-app.get("/api/rates/metals", async (req, res) => {
+app.get("/api/rates/metals", ratesApiLimit, async (req, res) => {
   const requestedCity = String(req.query.city || "Hyderabad").trim().toLowerCase();
   const city = DAILY_PRICE_CITIES.find(value => value.toLowerCase() === requestedCity);
   if (!city) return res.status(400).json({ error: "Choose a supported city." });
   const data = await buildDailyPrices(city);
   res.json({ city, gold: data.gold, silver: data.silver, providerStatus: { gold: data.providerStatus.gold, silver: data.providerStatus.silver }, source: data.sources.metals, fetchedAt: data.fetchedAt });
 });
-app.get("/api/rates/commodities", async (req, res) => {
+app.get("/api/rates/commodities", ratesApiLimit, async (req, res) => {
   const data = await buildDailyPrices("Hyderabad");
   res.json({ benchmarks: data.benchmarks, providerStatus: { ironOre: data.providerStatus.ironOre, copper: data.providerStatus.copper, crudeOil: data.providerStatus.crudeOil }, source: data.sources.globalBenchmarks, fetchedAt: data.fetchedAt });
 });
-app.get("/api/rates/status", async (req, res) => {
+app.get("/api/rates/status", ratesApiLimit, async (req, res) => {
   const data = await buildDailyPrices("Hyderabad");
   res.json({ service: "NEVESHA Rates API", status: "online", cacheTtlSeconds: DAILY_CACHE_MS / 1000, providers: data.providerStatus, fetchedAt: data.fetchedAt });
 });
