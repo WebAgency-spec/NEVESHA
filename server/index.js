@@ -226,8 +226,11 @@ async function dailyPricesHandler(req, res) {
 app.get("/api/daily-prices", dailyPricesHandler);
 app.get("/api/rates", dailyPricesHandler);
 app.get("/api/rates/fuel", async (req, res) => {
-  const proxy = { ...res, json: (data) => res.json({ city: data.city, fuel: data.fuel, providerStatus: { fuel: data.providerStatus.fuel }, source: data.sources.fuel, fetchedAt: data.fetchedAt }) };
-  await dailyPricesHandler(req, proxy);
+  const requestedCity = String(req.query.city || "Hyderabad").trim().toLowerCase();
+  const city = DAILY_PRICE_CITIES.find(value => value.toLowerCase() === requestedCity);
+  if (!city) return res.status(400).json({ error: "Choose a supported city." });
+  const data = await buildDailyPrices(city);
+  res.json({ city, fuel: data.fuel, providerStatus: { fuel: data.providerStatus.fuel }, source: data.sources.fuel, fetchedAt: data.fetchedAt });
 });
 app.get("/api/rates/metals", async (req, res) => {
   const requestedCity = String(req.query.city || "Hyderabad").trim().toLowerCase();
