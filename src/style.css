@@ -275,3 +275,136 @@
  .daily-benchmark-head span:nth-child(2),.daily-benchmark-row>span{display:none}
  .daily-benchmark-row>strong{font-size:10px}
 }
+
+
+/* NEVESHA glass mode — luminous accents, layered translucent surfaces */
+.app-frame{
+  color-scheme:dark;
+  background:
+    radial-gradient(ellipse at 78% 4%,rgba(90,87,190,.19),transparent 34%),
+    radial-gradient(ellipse at 22% 34%,rgba(31,173,157,.13),transparent 35%),
+    radial-gradient(ellipse at 88% 86%,rgba(214,139,76,.10),transparent 30%),
+    #090d13;
+}
+.sidebar{
+  background:rgba(11,16,26,.78);
+  border-right:1px solid rgba(161,180,255,.15);
+  box-shadow:12px 0 50px rgba(0,0,0,.22);
+  backdrop-filter:blur(24px) saturate(150%);
+  -webkit-backdrop-filter:blur(24px) saturate(150%);
+}
+.main-topbar{
+  background:rgba(10,15,24,.68);
+  border-bottom:1px solid rgba(164,181,231,.13);
+  backdrop-filter:blur(22px) saturate(150%);
+  -webkit-backdrop-filter:blur(22px) saturate(150%);
+}
+.nav-link{border:1px solid transparent;transition:all .2s ease}
+.nav-link:hover{background:rgba(105,137,204,.12);border-color:rgba(134,159,223,.13)}
+.nav-link.selected{
+  color:#f4f6ff;
+  border-color:rgba(129,157,255,.25);
+  background:linear-gradient(110deg,rgba(73,111,199,.27),rgba(42,181,164,.12));
+  box-shadow:inset 0 1px rgba(255,255,255,.07),0 8px 24px rgba(32,76,154,.12);
+}
+.nav-link.selected svg{color:#9fc9ff}
+.side-note,.profile-mini{border-color:rgba(155,177,228,.14)}
+.panel,.index-card,.market-board,.watch-panel,.movers-panel,.commodity-card{
+  border-color:rgba(159,180,231,.16);
+  background:linear-gradient(145deg,rgba(27,38,57,.72),rgba(13,21,33,.72));
+  box-shadow:0 16px 42px rgba(0,0,0,.20),inset 0 1px rgba(255,255,255,.055);
+  backdrop-filter:blur(18px) saturate(140%);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);
+}
+.welcome-row h1 span{color:#78d9c4}
+.eyebrow{color:#8ea9d1}
+.refresh-button,.icon-button,.top-avatar{
+  border-color:rgba(151,178,232,.23);
+  background:rgba(42,57,83,.42);
+}
+.refresh-button:hover{border-color:rgba(112,220,201,.55);background:rgba(39,131,125,.18)}
+.market-table th{color:#91a4c3;border-color:rgba(155,177,228,.16)}
+.market-table td{border-color:rgba(155,177,228,.10)}
+.market-table tbody tr:hover{background:rgba(88,119,187,.12)}
+.change.positive{color:#71e0bd}
+.change.negative{color:#ff929d}
+.daily-prices-page{position:relative}
+.daily-toolbar,.daily-data-note{
+  position:relative;overflow:hidden;
+  border:1px solid rgba(160,183,241,.22);
+  border-radius:16px;
+  background:linear-gradient(115deg,rgba(33,57,91,.58),rgba(18,34,52,.62) 48%,rgba(47,38,79,.46));
+  box-shadow:0 18px 48px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.10);
+  backdrop-filter:blur(22px) saturate(155%);
+  -webkit-backdrop-filter:blur(22px) saturate(155%);
+}
+.daily-toolbar:after{
+  content:"";position:absolute;width:250px;height:250px;right:-65px;top:-145px;
+  border-radius:50%;background:rgba(99,164,255,.16);filter:blur(4px);pointer-events:none
+}
+.daily-city-picker{
+  border-color:rgba(145,179,255,.30);border-radius:10px;
+  background:rgba(10,19,34,.48);color:#c1d9ff;
+}
+.daily-city-picker select{color:#eaf1ff}
+.daily-group-heading h3{color:#f0f4ff}
+.daily-group-number{
+  border-color:rgba(121,190,221,.35);border-radius:10px;
+  color:#a8e5e4;background:rgba(34,123,143,.13)
+}
+.daily-price-card{
+  position:relative;overflow:hidden;
+  border:1px solid rgba(160,183,241,.20);border-radius:15px;
+  background:linear-gradient(145deg,rgba(30,49,75,.70),rgba(14,25,40,.72));
+  box-shadow:0 14px 36px rgba(0,0,0,.20),inset 0 1px rgba(255,255,255,.09);
+  backdrop-filter:blur(20px) saturate(150%);
+  -webkit-backdrop-filter:blur(20px) saturate(150%);
+  transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;
+}
+.daily-price-card:before{
+  content:"";position:absolute;inset:0 0 auto;height:2px;
+  background:linear-gradient(90deg,#65d9c3,#7ca9ff,#bd91ff);opacity:.9
+}
+.daily-price-card:hover{transform:translateY(-3px);border-color:rgba(133,198,255,.43);box-shadow:0 20px 42px rgba(0,0,0,.27),0 0 26px rgba(84,150,231,.08)}
+.daily-price-card:nth-child(2):before{background:linear-gradient(90deg,#ffbd78,#ff8eae)}
+.daily-price-card.metal-card:before{background:linear-gradient(90deg,#f6d58c,#c4a8ff,#83c8ff)}
+.daily-card-icon{
+  border-color:rgba(132,193,255,.25);border-radius:10px;
+  color:#a9ddff;background:rgba(67,126,185,.17)
+}
+.daily-price-card:nth-child(2) .daily-card-icon{color:#ffc39b;background:rgba(196,111,88,.15)}
+.daily-price-card>p{color:#c3d2e9}
+.daily-price-card>strong{color:#f5f7ff;text-shadow:0 0 22px rgba(129,174,255,.14)}
+.daily-price-card>small,.daily-card-foot{color:#9aacc8}
+.daily-karat-row{border-color:rgba(163,183,226,.14)}
+.daily-karat-row span{color:#a3b3d0}
+.daily-karat-row b{color:#f2dca5}
+.daily-benchmark-table{
+  overflow:hidden;border:1px solid rgba(160,183,241,.19);border-radius:15px;
+  background:rgba(15,25,41,.66);box-shadow:0 16px 38px rgba(0,0,0,.2);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)
+}
+.daily-benchmark-head{background:rgba(81,111,166,.14);border-color:rgba(160,183,241,.16);color:#9bb1d5}
+.daily-benchmark-row{border-color:rgba(160,183,241,.10)}
+.daily-benchmark-row>b{color:#edf3ff}
+.daily-benchmark-row>strong{color:#a9e6d6}
+.daily-benchmark-row>span,.daily-benchmark-row>small{color:#9aabc7}
+.daily-data-note{background:linear-gradient(120deg,rgba(30,67,72,.45),rgba(31,37,68,.54))}
+.daily-data-note>span{color:#a6e6dc}
+.daily-data-note p{color:#a9bad2}
+.daily-data-note a{color:#9ed9ff}
+.daily-data-note>small{color:#91a4c1}
+.daily-provider-status{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.daily-provider-status span{
+  display:inline-flex;align-items:center;gap:7px;padding:7px 9px;
+  border:1px solid rgba(160,183,241,.15);border-radius:8px;
+  background:rgba(9,17,30,.35);color:#aebed7;font:8px "DM Mono",monospace
+}
+.daily-provider-status i{width:6px;height:6px;border-radius:50%;background:#ff9b9b}
+.daily-provider-status i.provider-ok{background:#72e1bd;box-shadow:0 0 10px rgba(114,225,189,.5)}
+.daily-provider-status i.provider-off{background:#ff9b9b}
+.notice-bar{border-color:rgba(255,177,121,.28);background:rgba(116,66,35,.20);color:#ffd0a4}
+@media(max-width:720px){
+  .sidebar{background:rgba(10,16,27,.96)}
+  .daily-toolbar,.daily-data-note,.daily-price-card{border-radius:12px}
+}
