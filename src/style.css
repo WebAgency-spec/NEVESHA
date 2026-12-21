@@ -147,3 +147,24 @@
 @media(max-width:900px){.neo-grid{grid-template-columns:1fr}.neo-stock-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.neo-guide{margin:16px 12px 0;padding:15px}.neo-header{align-items:flex-start}.neo-bot-face{width:54px;height:54px;border-radius:16px}.neo-eye{top:20px}.neo-eye-left{left:15px}.neo-eye-right{right:15px}.neo-mouth{left:21px;top:36px}.neo-mode-pill{max-width:105px;text-align:center;line-height:1.5}.neo-identity h2{font-size:19px}.neo-identity p{max-width:200px}.neo-samples-head{align-items:flex-start;flex-direction:column}.neo-samples-head p{text-align:left}.neo-stock-grid{gap:7px}.neo-stock{padding:10px}.neo-stock>strong{font-size:14px}.neo-wallet-card>strong{font-size:24px}}
 @media(prefers-reduced-motion:reduce){.neo-bot-face,.neo-eye{animation:none}}
+
+
+/* Global markets and commodities */
+.commodity-section{margin:0 0 16px;padding:19px;border:1px solid #252e2a;border-radius:8px;background:#101613}
+.commodity-heading{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:14px}
+.commodity-heading h2{margin:0;font:600 16px Manrope,sans-serif;letter-spacing:-.025em}
+.commodity-heading>span,.commodity-footnote{color:#718078;font:8px "DM Mono",monospace;line-height:1.7}
+.commodity-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.commodity-card{min-width:0;padding:15px;border:1px solid #2c3931;border-radius:6px;background:#0c120f}
+.commodity-card>div:first-child span,.commodity-card>div:first-child small{display:block}
+.commodity-card>div:first-child span{color:#dfe8e0;font-size:11px;font-weight:600}
+.commodity-card>div:first-child small{margin-top:5px;color:#718078;font:7px "DM Mono",monospace}
+.commodity-card>strong{display:block;margin:15px 0 8px;color:#edf2ed;font:600 22px Manrope,sans-serif;letter-spacing:-.04em}
+.commodity-card>div:nth-child(3){display:flex;align-items:center;gap:9px}
+.commodity-card>div:nth-child(3)>small{color:#78867c;font:8px "DM Mono",monospace}
+.commodity-card.diamond-card>strong{font-size:18px}
+.diamond-card p{margin:0;color:#8a978e;font-size:9px;line-height:1.65}
+.diamond-card a{display:inline-block;margin-top:10px;color:#a9c8b0;font-size:9px}
+.commodity-footnote{margin:12px 0 0}
+@media(max-width:760px){.commodity-grid{grid-template-columns:1fr 1fr}.commodity-heading{align-items:flex-start;flex-direction:column}}
+@media(max-width:460px){.commodity-grid{grid-template-columns:1fr}.commodity-card>strong{font-size:20px}}
