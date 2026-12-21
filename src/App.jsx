@@ -203,6 +203,119 @@ function PresetSettings({ current, onChoose, onClose }) {
   </div>;
 }
 
+
+const PRACTICE_STOCKS = [
+  { symbol: "NOVA", name: "Nova Energy", price: 250, change: 2.4 },
+  { symbol: "MINT", name: "Mint Technologies", price: 420, change: -1.1 },
+  { symbol: "ORBIT", name: "Orbit Motors", price: 180, change: 0.8 },
+  { symbol: "PEAK", name: "Peak Foods", price: 95, change: -0.4 }
+];
+
+function FriendlyGuide() {
+  const [balance, setBalance] = useState(() => Number(localStorage.getItem("nevesha-practice-cash") || 100000));
+  const [holdings, setHoldings] = useState(() => JSON.parse(localStorage.getItem("nevesha-practice-holdings") || "{}"));
+  const [question, setQuestion] = useState("");
+  const [messages, setMessages] = useState([{ from: "robot", text: "Hi! I'm NEO, your NEVESHA guide. 👋 This is a safe practice space with fictional money. Ask me anything, or try your first sample share." }]);
+  const [expression, setExpression] = useState("idle");
+  const invested = PRACTICE_STOCKS.reduce((sum, stock) => sum + (holdings[stock.symbol] || 0) * stock.price, 0);
+
+  useEffect(() => { localStorage.setItem("nevesha-practice-cash", String(balance)); }, [balance]);
+  useEffect(() => { localStorage.setItem("nevesha-practice-holdings", JSON.stringify(holdings)); }, [holdings]);
+
+  const replyTo = (raw) => {
+    const text = raw.toLowerCase();
+    if (text.includes("balance") || text.includes("money") || text.includes("cash")) return `Your practice wallet has ${money(balance)} available. You also have ${money(invested)} in fictional sample shares. Nothing here is real money.`;
+    if (text.includes("risk")) return "Risk means an outcome is uncertain. A sample share can go up or down, and you could lose some or all of the amount used. This practice room helps you learn the words without risking real money.";
+    if (text.includes("stock") || text.includes("share")) return "A share is a tiny unit of ownership in a company. In this demo, NOVA, MINT, ORBIT and PEAK are invented companies with made-up prices—not real listed stocks.";
+    if (text.includes("buy") || text.includes("invest")) return "Choose a sample company below and tap Practice buy. I'll subtract its fictional price from your practice wallet. No real order is placed.";
+    if (text.includes("sell")) return "In the practice holdings list, tap Sell 1 to return that sample share's fictional value to your practice wallet.";
+    if (text.includes("hello") || text.includes("hi") || text.includes("hey")) return "Hey there! 😊 What would you like to explore—your wallet, sample shares, or a market word?";
+    if (text.includes("help") || text.includes("what can")) return "I can explain simple market words, show your practice balance, and guide you through pretend buy/sell actions. Try the question buttons or explore the sample companies.";
+    return "Good question! I can help with your practice wallet, sample shares, and beginner market words like stock, share and risk. Try asking one of those.";
+  };
+
+  const ask = (value = question) => {
+    const clean = value.trim();
+    if (!clean) return;
+    setMessages(current => [...current, { from: "you", text: clean }, { from: "robot", text: replyTo(clean) }]);
+    setQuestion("");
+    setExpression("happy");
+    window.setTimeout(() => setExpression("idle"), 900);
+  };
+
+  const buy = (stock) => {
+    if (balance < stock.price) {
+      setMessages(current => [...current, { from: "robot", text: `You need ${money(stock.price - balance)} more practice cash for one ${stock.symbol} share. No worries—this is just a learning exercise.` }]);
+      setExpression("thinking");
+      return;
+    }
+    setBalance(current => current - stock.price);
+    setHoldings(current => ({ ...current, [stock.symbol]: (current[stock.symbol] || 0) + 1 }));
+    setMessages(current => [...current, { from: "robot", text: `Practice purchase complete: 1 ${stock.symbol} share for ${money(stock.price)}. Your practice cash is now ${money(balance - stock.price)}. This is fictional and does not place a real order. 🎉` }]);
+    setExpression("happy");
+    window.setTimeout(() => setExpression("idle"), 1100);
+  };
+
+  const sell = (stock) => {
+    if (!(holdings[stock.symbol] > 0)) return;
+    setBalance(current => current + stock.price);
+    setHoldings(current => {
+      const next = { ...current, [stock.symbol]: current[stock.symbol] - 1 };
+      if (!next[stock.symbol]) delete next[stock.symbol];
+      return next;
+    });
+    setMessages(current => [...current, { from: "robot", text: `Sold 1 practice ${stock.symbol} share and returned ${money(stock.price)} to your fictional wallet.` }]);
+  };
+
+  const reset = () => {
+    setBalance(100000);
+    setHoldings({});
+    setMessages([{ from: "robot", text: "Practice wallet reset! Your fictional ₹1,00,000 is ready for a fresh learning session." }]);
+    setExpression("happy");
+  };
+
+  return <section className="neo-guide" aria-label="NEO practice guide">
+    <div className="neo-header">
+      <div className="neo-identity">
+        <div className={`neo-bot-face ${expression}`} aria-label="Animated NEO robot">
+          <span className="neo-antenna"/><span className="neo-eye neo-eye-left"/><span className="neo-eye neo-eye-right"/><span className="neo-mouth"/>
+        </div>
+        <div><span className="neo-kicker">YOUR LEARNING COMPANION</span><h2>Meet NEO<span>.</span></h2><p>Here to make the markets feel a little less complicated.</p></div>
+      </div>
+      <span className="neo-mode-pill">TEXT ONLY · PRACTICE MODE</span>
+    </div>
+    <div className="neo-grid">
+      <div className="neo-chat-card">
+        <div className="neo-chat-title"><span>CHAT WITH NEO</span><span className="neo-online"><i/> READY TO HELP</span></div>
+        <div className="neo-messages" aria-live="polite">
+          {messages.map((message, index) => <div key={index} className={`neo-message ${message.from}`}><span>{message.from === "robot" ? "NEO" : "YOU"}</span><p>{message.text}</p></div>)}
+        </div>
+        <div className="neo-prompts">
+          {["What is a stock?", "Explain risk", "Show my balance"].map(prompt => <button key={prompt} onClick={() => ask(prompt)}>{prompt}</button>)}
+        </div>
+        <form className="neo-compose" onSubmit={event => { event.preventDefault(); ask(); }}><input value={question} onChange={event => setQuestion(event.target.value)} placeholder="Ask NEO a question…" aria-label="Ask NEO a question"/><button type="submit" disabled={!question.trim()}>Send <ArrowRight size={14}/></button></form>
+      </div>
+      <div className="neo-wallet-card">
+        <div className="neo-wallet-top"><span>YOUR PRACTICE WALLET</span><span>FICTIONAL</span></div>
+        <strong>{money(balance)}</strong>
+        <p>Available practice cash</p>
+        <div className="neo-wallet-stats"><div><small>IN SAMPLE SHARES</small><b>{money(invested)}</b></div><div><small>TOTAL PRACTICE VALUE</small><b>{money(balance + invested)}</b></div></div>
+        <div className="neo-wallet-note">This is pretend money for learning. It has no cash value.</div>
+        <button className="neo-reset" onClick={reset}>Reset practice wallet</button>
+      </div>
+    </div>
+    <div className="neo-samples-head"><div><span className="neo-kicker">A SAFE PLACE TO EXPERIMENT</span><h3>Sample companies</h3></div><p>Invented names · Made-up prices · Not real market data</p></div>
+    <div className="neo-stock-grid">
+      {PRACTICE_STOCKS.map(stock => <article className="neo-stock" key={stock.symbol}>
+        <div><b>{stock.symbol}</b><small>{stock.name}</small></div><strong>{money(stock.price)}</strong><span className={stock.change >= 0 ? "up" : "down"}>{stock.change > 0 ? "+" : ""}{stock.change.toFixed(1)}% sample move</span>
+        <button onClick={() => buy(stock)}>Practice buy · 1 share</button>
+        {(holdings[stock.symbol] || 0) > 0 && <div className="neo-holding"><span>You own {holdings[stock.symbol]}</span><button onClick={() => sell(stock)}>Sell 1</button></div>}
+      </article>)}
+    </div>
+    <p className="neo-disclaimer">NEO is an educational guide, not a financial adviser. Practice activity stays in this browser and never reaches an exchange.</p>
+  </section>;
+}
+
 function App() {
   const { data: session, isPending } = authClient.useSession();
   const [experience, setExperience] = useState(() => localStorage.getItem("nevesha-experience-preset") || "");
@@ -317,7 +430,7 @@ function App() {
         </div>
       </header>
 
-      <div className="dashboard-content" id="overview">
+      {experience === "simple" && <FriendlyGuide/>}\n      <div className="dashboard-content" id="overview">
         <section className="welcome-row">
           <div><p className="eyebrow">MONDAY, YOUR MARKET BRIEFING</p><h1>Market overview<span>.</span></h1><p className="subheading">A focused view of the markets that matter.</p></div>
           <button className="refresh-button" onClick={loadMarket} disabled={refreshing}><Activity size={15} className={refreshing ? "spin" : ""}/>{refreshing ? "Refreshing" : "Refresh data"}</button>
