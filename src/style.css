@@ -222,3 +222,56 @@
  .watch-value{min-width:100px}
  .mover-row{grid-template-columns:30px minmax(0,1fr) auto;gap:9px}
 }
+
+/* Daily Prices — utility-style price board */
+.daily-prices-page{display:flex;flex-direction:column;gap:28px}
+.daily-toolbar{display:flex;align-items:flex-end;justify-content:space-between;gap:22px;padding:22px 24px;border:1px solid #29342e;border-radius:9px;background:#0e1411}
+.daily-toolbar h2{margin:7px 0 6px;color:#e5ebe6;font:600 22px Manrope,sans-serif;letter-spacing:-.04em}
+.daily-toolbar p:not(.eyebrow){margin:0;color:#859289;font-size:11px;line-height:1.6}
+.daily-city-picker{display:flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid #344139;border-radius:6px;color:#a7b8aa;background:#121b15}
+.daily-city-picker span{color:#748278;font:8px "DM Mono",monospace;letter-spacing:.12em}
+.daily-city-picker select{border:0;outline:0;color:#e0e9e1;background:transparent;font:600 11px Manrope,sans-serif;cursor:pointer}
+.daily-city-picker option{color:#e0e9e1;background:#121b15}
+.daily-group{display:flex;flex-direction:column;gap:13px}
+.daily-group-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.daily-group-heading>div{display:flex;align-items:center;gap:13px}
+.daily-group-number{display:grid;place-items:center;width:32px;height:32px;border:1px solid #344139;border-radius:6px;color:#9ab8a0;font:10px "DM Mono",monospace}
+.daily-group-heading .eyebrow{margin:0 0 4px;color:#75847a;font-size:8px}
+.daily-group-heading h3{margin:0;color:#e1e9e2;font:600 16px Manrope,sans-serif}
+.daily-group-heading>span{color:#748278;font:9px "DM Mono",monospace}
+.daily-price-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.daily-price-card{min-height:172px;padding:18px 20px;border:1px solid #29352e;border-radius:8px;background:#101713}
+.daily-card-top{display:flex;align-items:center;justify-content:space-between}
+.daily-card-icon{display:grid;place-items:center;width:32px;height:32px;border:1px solid #35443a;border-radius:6px;color:#a7c4ac;background:#17221a}
+.daily-tag{color:#77867c;font:8px "DM Mono",monospace;letter-spacing:.1em}
+.daily-price-card>p{margin:14px 0 4px;color:#9eada2;font:500 11px Manrope,sans-serif}
+.daily-price-card>strong{display:block;color:#edf2ed;font:600 27px "DM Mono",monospace;letter-spacing:-.06em}
+.daily-price-card>small{display:block;margin-top:4px;color:#7e8d82;font-size:9px}
+.daily-card-foot{margin-top:14px;padding-top:11px;border-top:1px solid #263129;color:#7f8d83;font-size:9px}
+.daily-karat-row{display:flex;gap:18px;margin-top:13px;padding-top:10px;border-top:1px solid #263129}
+.daily-karat-row span{display:flex;flex-direction:column;gap:4px;color:#77867c;font:8px "DM Mono",monospace}
+.daily-karat-row b{color:#cbd8cd;font:500 10px "DM Mono",monospace}
+.daily-benchmark-table{overflow:hidden;border:1px solid #29352e;border-radius:8px;background:#0e1411}
+.daily-benchmark-head,.daily-benchmark-row{display:grid;grid-template-columns:1.1fr 1.4fr 1fr 1.2fr;align-items:center;gap:14px;padding:13px 18px}
+.daily-benchmark-head{border-bottom:1px solid #2b352f;color:#6e7c72;font:8px "DM Mono",monospace;letter-spacing:.1em}
+.daily-benchmark-row{min-height:58px;border-bottom:1px solid #202a24;color:#9ba99e;font-size:10px}
+.daily-benchmark-row:last-child{border-bottom:0}
+.daily-benchmark-row>b{color:#e0e8e1;font:600 11px Manrope,sans-serif}
+.daily-benchmark-row>span{color:#7f8d83;font-size:9px}
+.daily-benchmark-row>strong{color:#d9e4da;font:500 11px "DM Mono",monospace}
+.daily-benchmark-row>small{color:#77867c;font-size:9px}
+.daily-data-note{padding:16px 19px;border:1px solid #29352e;border-radius:8px;background:#0e1411}
+.daily-data-note>span{color:#87988b;font:8px "DM Mono",monospace;letter-spacing:.13em}
+.daily-data-note p{max-width:900px;margin:9px 0;color:#849188;font-size:10px;line-height:1.7}
+.daily-data-note>div{display:flex;gap:18px;margin-top:10px}
+.daily-data-note a{color:#a7c7ae;font-size:9px;text-decoration:none}
+.daily-data-note a:hover{text-decoration:underline}
+.daily-data-note>small{display:block;margin-top:10px;color:#637168;font:8px "DM Mono",monospace}
+@media(max-width:720px){
+ .daily-toolbar{align-items:flex-start;flex-direction:column;padding:17px}
+ .daily-price-grid{grid-template-columns:1fr}
+ .daily-group-heading{align-items:flex-start;flex-direction:column}
+ .daily-benchmark-head,.daily-benchmark-row{grid-template-columns:1fr 1fr;gap:8px;padding:12px}
+ .daily-benchmark-head span:nth-child(2),.daily-benchmark-row>span{display:none}
+ .daily-benchmark-row>strong{font-size:10px}
+}
