@@ -193,12 +193,38 @@ async function yahooBenchmark(symbol) {
   return { symbol, price, currency: meta.currency || "USD", changePct: previous ? ((price - previous) / previous) * 100 : 0, fetchedAt: new Date().toISOString(), provider: "Yahoo Finance" };
 }
 
+async function bhavflowMetalRates() {
+  const response = await fetch("https://bhavflow.com/data/bhavflow-daily-rates.json", {
+    headers: { "Accept": "application/json" }, signal: AbortSignal.timeout(9000)
+  });
+  if (!response.ok) throw new Error(`Bhavflow returned HTTP ${response.status}`);
+  const payload = await response.json();
+  const rows = Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : [payload?.data || payload];
+  const row = rows.filter(item => item && item.date).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+  if (!row) throw new Error("Bhavflow returned no dated rate row");
+  const gold24 = Number(row.gold24_inr_per_10g);
+  const gold22 = Number(row.gold22_inr_per_10g);
+  const gold18 = Number(row.gold18_inr_per_10g);
+  const silver999 = Number(row.silver999_inr_per_kg);
+  if (![gold24, gold22, gold18, silver999].every(value => Number.isFinite(value) && value > 0)) {
+    throw new Error("Bhavflow returned incomplete metal rates");
+  }
+  return {
+    date: row.date,
+    basis: row.basis || "recorded",
+    gold: { price: gold24 / 10, details: { price_22k: gold22 / 10, price_18k: gold18 / 10 }, unit: "INR per gram · indicative 24K" },
+    silver: { price: silver999 / 1000, unit: "INR per gram · 999 silver" },
+    provider: "Bhavflow",
+    licence: "CC BY 4.0"
+  };
+}
+
 async function buildDailyPrices(city) {
   const cached = dailyPriceCache.get(city.toLowerCase());
   if (cached && Date.now() - cached.time < DAILY_CACHE_MS) return cached.data;
 
-  const [fuelResult, ironResult, copperResult, oilResult] = await Promise.allSettled([
-    ppacFuelPrices(), yahooBenchmark("TIO=F"), yahooBenchmark("HG=F"), yahooBenchmark("CL=F")
+  const [fuelResult, metalsResult, ironResult, copperResult, oilResult] = await Promise.allSettled([
+    ppacFuelPrices(), bhavflowMetalRates(), yahooBenchmark("TIO=F"), yahooBenchmark("HG=F"), yahooBenchmark("CL=F")
   ]);
   const fuelPayload = fuelResult.status === "fulfilled" ? fuelResult.value : null;
   const fuelKey = PPAC_CITY_KEYS[city];
@@ -212,12 +238,15 @@ async function buildDailyPrices(city) {
   if (fuel && (!Number.isFinite(fuel.petrol.price) || !Number.isFinite(fuel.diesel.price))) {
     fuel.petrol.price = null; fuel.diesel.price = null;
   }
+  const metals = metalsResult.status === "fulfilled" ? metalsResult.value : null;
   const data = {
     city,
     fetchedAt: new Date().toISOString(),
     fuel,
-    gold: null,
-    silver: null,
+    gold: metals?.gold || null,
+    silver: metals?.silver || null,
+    metalsDate: metals?.date || null,
+    metalsBasis: metals?.basis || null,
     benchmarks: [
       { name: "Iron ore", category: "62% Fe · global benchmark", quote: ironResult.status === "fulfilled" ? ironResult.value : null, unit: "USD / dry metric ton" },
       { name: "Copper", category: "COMEX futures", quote: copperResult.status === "fulfilled" ? copperResult.value : null, unit: "USD / lb" },
@@ -225,8 +254,8 @@ async function buildDailyPrices(city) {
     ],
     providerStatus: {
       fuel: fuelResult.status === "rejected" ? fuelResult.reason?.message || "unavailable" : fuelKey ? "ok" : "PPAC metro table does not publish this city",
-      gold: "not connected · retail gold rates require a separate verified source",
-      silver: "not connected · retail silver rates require a separate verified source",
+      gold: metals ? "ok · Bhavflow national indicative rate, not city retail" : metalsResult.reason?.message || "unavailable",
+      silver: metals ? "ok · Bhavflow national indicative rate, not city retail" : metalsResult.reason?.message || "unavailable",
       ironOre: ironResult.status === "fulfilled" ? "ok" : ironResult.reason?.message || "unavailable",
       copper: copperResult.status === "fulfilled" ? "ok" : copperResult.reason?.message || "unavailable",
       crudeOil: oilResult.status === "fulfilled" ? "ok" : oilResult.reason?.message || "unavailable"
@@ -234,7 +263,7 @@ async function buildDailyPrices(city) {
     sources: {
       fuel: "PPAC · Petroleum Planning & Analysis Cell, Government of India · four metro cities only",
       globalBenchmarks: "Yahoo Finance · futures data; may be delayed",
-      metals: "Not connected yet · no retail values are estimated"
+      metals: metals ? "Bhavflow · national indicative rates · CC BY 4.0 · excludes GST and making charges" : "Bhavflow unavailable · no metal values are estimated"
     }
   };
   dailyPriceCache.set(city.toLowerCase(), { time: Date.now(), data });
@@ -274,7 +303,7 @@ app.get("/api/rates/docs", ratesApiLimit, (_req, res) => res.json({
   notes: [
     "Fuel data is currently available only for Delhi, Mumbai, Chennai and Kolkata.",
     "Yahoo Finance futures quotes may be delayed and are not exchange-direct data.",
-    "Gold and silver are not estimated or filled with placeholder values."
+    "Gold and silver are Bhavflow national indicative estimates, not Hyderabad jeweller quotes; excludes GST and making charges. CC BY 4.0."
   ]
 }));
 app.get("/api/rates/fuel", ratesApiLimit, async (req, res) => {
