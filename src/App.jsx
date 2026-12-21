@@ -106,7 +106,7 @@ function AuthScreen() {
 
   return <main className="auth-page">
     <section className="auth-story">
-      <a className="auth-brand" href="/"><img className="brand-image auth-brand-image" src="/NEVESHA%20favicon.png" alt="" /> NEVESHA</a>
+      <a className="auth-brand" href="/"><img className="brand-image auth-brand-image" src="/nevesha-icon.png" alt="" /> NEVESHA</a>
       <div className="story-center">
         <span className="story-kicker"><i/> A CLEARER VIEW OF THE MARKETS</span>
         <div className="quote-stage" key={quoteIndex}>
@@ -122,7 +122,7 @@ function AuthScreen() {
 
     <section className="auth-panel">
       <div className="auth-panel-inner">
-        <div className="auth-mobile-brand"><img className="brand-image auth-brand-image" src="/NEVESHA%20favicon.png" alt="" /> NEVESHA</div>
+        <div className="auth-mobile-brand"><img className="brand-image auth-brand-image" src="/nevesha-icon.png" alt="" /> NEVESHA</div>
         <div className="auth-heading">
           <span className="auth-eyebrow">{mode === "signin" ? "YOUR MARKET WORKSPACE" : "GET STARTED WITH NEVESHA"}</span>
           <h2>{mode === "signin" ? "Welcome back." : "Create your account."}</h2>
@@ -226,12 +226,12 @@ function App() {
   const positive = Number(activeQuote?.changePercent || 0) >= 0;
   const movers = useMemo(() => watchlist.filter(item => !item.unavailable).sort((a,b) => (b.changePercent || 0) - (a.changePercent || 0)), [watchlist]);
 
-  if (isPending) return <div className="auth-loading"><img className="brand-image loading-brand-image" src="/NEVESHA%20favicon.png" alt="" /><p>Preparing your NEVESHA workspace…</p></div>;
+  if (isPending) return <div className="auth-loading"><img className="brand-image loading-brand-image" src="/nevesha-icon.png" alt="" /><p>Preparing your NEVESHA workspace…</p></div>;
   if (!session) return <AuthScreen />;
 
   return <div className="app-frame">
     <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
-      <a className="side-brand" href="/"><img className="brand-image side-brand-image" src="/NEVESHA%20favicon.png" alt="" /><span>NEVESHA</span></a>
+      <a className="side-brand" href="/"><img className="brand-image side-brand-image" src="/nevesha-icon.png" alt="" /><span>NEVESHA</span></a>
       <div className="workspace-label">WORKSPACE <ChevronDown size={13}/></div>
       <nav className="side-nav">
         <a className="nav-link selected" href="#overview"><LayoutDashboard size={17}/> Overview</a>
