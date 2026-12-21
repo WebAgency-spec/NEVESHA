@@ -153,8 +153,65 @@ function AuthScreen() {
   </main>;
 }
 
+
+const EXPERIENCE_PRESETS = [
+  { id: "simple", icon: "🌿", title: "Simple mode", label: "A calmer way to learn", description: "More breathing room, larger text and plain-language explanations.", features: ["Larger, clearer text", "Guided explanations", "Less visual clutter"] },
+  { id: "standard", icon: "📊", title: "Standard mode", label: "The balanced experience", description: "A comfortable mix of market information, charts and helpful context.", features: ["Balanced layout", "Clear market details", "Everyday navigation"] },
+  { id: "quick", icon: "⚡", title: "Quick mode", label: "More information at a glance", description: "A compact workspace that keeps more market information in view.", features: ["Compact information", "Denser dashboard", "Fast navigation"] }
+];
+
+function ExperienceScreen({ onChoose }) {
+  const [selected, setSelected] = useState("standard");
+  return <main className="experience-page">
+    <header className="experience-header">
+      <a className="experience-brand" href="/"><img src="/nevesha-icon.png" alt="" /> NEVESHA</a>
+      <span className="experience-step">YOUR EXPERIENCE <i/> 01 / 02</span>
+    </header>
+    <section className="experience-intro">
+      <span className="experience-eyebrow">A BETTER WAY TO EXPLORE THE MARKETS</span>
+      <h1>How would you like<br/>NEVESHA to feel?</h1>
+      <p>Choose the layout and learning style that feels right. You can change this any time in Settings.</p>
+    </section>
+    <section className="preset-grid" aria-label="Choose your experience">
+      {EXPERIENCE_PRESETS.map(preset => <button key={preset.id} type="button" className={`preset-card ${selected === preset.id ? "preset-selected" : ""}`} onClick={() => setSelected(preset.id)} aria-pressed={selected === preset.id}>
+        <span className="preset-top"><span className="preset-icon">{preset.icon}</span><span className="preset-radio">{selected === preset.id ? "✓" : ""}</span></span>
+        <span className="preset-title">{preset.title}</span>
+        <span className="preset-label">{preset.label}</span>
+        <span className="preset-description">{preset.description}</span>
+        <span className="preset-features">{preset.features.map(feature => <span key={feature}><i/> {feature}</span>)}</span>
+      </button>)}
+    </section>
+    <footer className="experience-footer">
+      <span>There’s no wrong choice. Every mode includes the same features.</span>
+      <button className="experience-continue" onClick={() => onChoose(selected)}>Continue <ArrowRight size={16}/></button>
+    </footer>
+    <p className="experience-note">You can change your experience later. Your learning progress will stay yours.</p>
+  </main>;
+}
+
+function PresetSettings({ current, onChoose, onClose }) {
+  return <div className="settings-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+    <section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div className="settings-dialog-head"><div><span className="experience-eyebrow">PERSONALISE NEVESHA</span><h2 id="settings-title">Your experience</h2></div><button className="settings-close" onClick={onClose} aria-label="Close settings"><X size={18}/></button></div>
+      <p className="settings-copy">Switch modes whenever you like. Your watchlist and learning progress won't be affected.</p>
+      <div className="settings-preset-list">
+        {EXPERIENCE_PRESETS.map(preset => <button key={preset.id} className={`settings-preset ${current === preset.id ? "active" : ""}`} onClick={() => onChoose(preset.id)}>
+          <span className="settings-preset-icon">{preset.icon}</span><span><b>{preset.title}</b><small>{preset.description}</small></span><span className="settings-preset-check">{current === preset.id ? "SELECTED" : "CHOOSE"}</span>
+        </button>)}
+      </div>
+    </section>
+  </div>;
+}
+
 function App() {
   const { data: session, isPending } = authClient.useSession();
+  const [experience, setExperience] = useState(() => localStorage.getItem("nevesha-experience-preset") || "");
+  const [showSettings, setShowSettings] = useState(false);
+  const chooseExperience = (preset) => {
+    localStorage.setItem("nevesha-experience-preset", preset);
+    setExperience(preset);
+    setShowSettings(false);
+  };
   const [indexes, setIndexes] = useState([]);
   const [watchlist, setWatchlist] = useState([]);
   const [activeSymbol, setActiveSymbol] = useState("RELIANCE.NS");
@@ -227,9 +284,11 @@ function App() {
   const movers = useMemo(() => watchlist.filter(item => !item.unavailable).sort((a,b) => (b.changePercent || 0) - (a.changePercent || 0)), [watchlist]);
 
   if (isPending) return <div className="auth-loading"><img className="brand-image loading-brand-image" src="/nevesha-icon.png" alt="" /><p>Preparing your NEVESHA workspace…</p></div>;
+  if (!session && !experience) return <ExperienceScreen onChoose={chooseExperience} />;
   if (!session) return <AuthScreen />;
 
-  return <div className="app-frame">
+  return <div className={`app-frame experience-${experience || "standard"}`}>
+    {showSettings && <PresetSettings current={experience || "standard"} onChoose={chooseExperience} onClose={() => setShowSettings(false)} />}
     <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
       <a className="side-brand" href="/"><img className="brand-image side-brand-image" src="/nevesha-icon.png" alt="" /><span>NEVESHA</span></a>
       <div className="workspace-label">WORKSPACE <ChevronDown size={13}/></div>
@@ -241,7 +300,7 @@ function App() {
       </nav>
       <div className="side-bottom">
         <div className="side-note"><span className="live-indicator"/> MARKET DATA <small>Source availability varies</small></div>
-        <a className="nav-link" href="#settings"><Settings2 size={17}/> Settings</a>
+        <button className="nav-link settings-trigger" onClick={() => setShowSettings(true)}><Settings2 size={17}/> Settings</button>
         {session?.user && <button className="nav-link signout" onClick={() => authClient.signOut()}><LogOut size={17}/> Sign out</button>}
         <div className="profile-mini"><div className="profile-avatar">{(session?.user?.name || session?.user?.email || "G").slice(0,1).toUpperCase()}</div><div><b>{session?.user?.name || "Guest workspace"}</b><small>{session?.user?.email || "Personal market view"}</small></div></div>
       </div>
