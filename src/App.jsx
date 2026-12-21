@@ -18,7 +18,7 @@ const INDEXES = [
   { symbol: "^KS11", name: "KOSPI", market: "KRX · SOUTH KOREA" },
   { symbol: "^AXJO", name: "ASX 200", market: "ASX · AUSTRALIA" }
 ];
-const DEFAULT_WATCHLIST = ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS", "ICICIBANK.NS", "SBIN.NS", "ITC.NS", "BHARTIARTL.NS", "AAPL", "MSFT", "NVDA", "AMZN"];
+const DEFAULT_WATCHLIST = [];
 const money = (value, currency = "INR") => new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
 const compact = (value) => value == null ? "—" : new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 2 }).format(value);
 const signed = (value) => `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
@@ -351,6 +351,7 @@ function App() {
   const [error, setError] = useState("");
   const [period, setPeriod] = useState("1D");
   const [mobileNav, setMobileNav] = useState(false);
+  const [activeView, setActiveView] = useState("overview");
   const [lastUpdated, setLastUpdated] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -415,22 +416,20 @@ function App() {
   const chartPoints = activeQuote?.history || [];
   const positive = Number(activeQuote?.changePercent || 0) >= 0;
   const movers = useMemo(() => watchlist.filter(item => !item.unavailable).sort((a,b) => (b.changePercent || 0) - (a.changePercent || 0)), [watchlist]);
+  const visibleIndexes = activeView === "markets" ? indexes : indexes.slice(0, 4);
+  const viewTitles = { overview: "Market overview", watchlist: "Your watchlist", markets: "Global markets", movers: "Market movers", commodities: "Commodities" };
 
   if (isPending) return <div className="auth-loading"><img className="brand-image loading-brand-image" src="/nevesha-icon.png" alt="" /><p>Preparing your NEVESHA workspace…</p></div>;
   if (!session && !experience) return <ExperienceScreen onChoose={chooseExperience} />;
   if (!session) return <AuthScreen />;
 
-  return <div className={`app-frame experience-${experience || "standard"}`}>
+  return <div className={`app-frame experience-${experience || "standard"} view-${activeView}`}>
     {showSettings && <PresetSettings current={experience || "standard"} onChoose={chooseExperience} onClose={() => setShowSettings(false)} />}
     <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
       <a className="side-brand" href="/"><img className="brand-image side-brand-image" src="/nevesha-icon.png" alt="" /><span>NEVESHA</span></a>
       <div className="workspace-label">WORKSPACE <ChevronDown size={13}/></div>
       <nav className="side-nav">
-        <a className="nav-link selected" href="#overview"><LayoutDashboard size={17}/> Overview</a>
-        <a className="nav-link" href="#watchlist"><Star size={17}/> Watchlist</a>
-        <a className="nav-link" href="#markets"><Globe2 size={17}/> Markets</a>
-        <a className="nav-link" href="#movers"><TrendingUp size={17}/> Market movers</a>
-        <a className="nav-link" href="#commodities"><Globe2 size={17}/> Commodities</a>
+        {[{id:"overview",label:"Overview",icon:LayoutDashboard},{id:"watchlist",label:"Watchlist",icon:Star},{id:"markets",label:"Markets",icon:Globe2},{id:"movers",label:"Market movers",icon:TrendingUp},{id:"commodities",label:"Commodities",icon:Activity}].map(item => { const Icon=item.icon; return <button key={item.id} type="button" className={`nav-link ${activeView===item.id?"selected":""}`} onClick={() => { setActiveView(item.id); setMobileNav(false); }}><Icon size={17}/>{item.label}</button>; })}
       </nav>
       <div className="side-bottom">
         <div className="side-note"><span className="live-indicator"/> MARKET DATA <small>Source availability varies</small></div>
@@ -443,7 +442,7 @@ function App() {
     <main className="main-area">
       <header className="main-topbar">
         <button className="mobile-menu" onClick={() => setMobileNav(!mobileNav)} aria-label="Toggle navigation"><Menu size={20}/></button>
-        <div className="breadcrumb">Workspace <span>/</span> <b>Overview</b></div>
+        <div className="breadcrumb">Workspace <span>/</span> <b>{viewTitles[activeView]}</b></div>
         <div className="top-actions">
           <div className="market-status"><i/> MARKET DATA</div>
           <button className="icon-button" aria-label="Notifications"><Bell size={17}/></button>
@@ -454,23 +453,23 @@ function App() {
       {experience === "simple" && <FriendlyGuide/>}
       <div className="dashboard-content" id="overview">
         <section className="welcome-row">
-          <div><p className="eyebrow">MONDAY, YOUR MARKET BRIEFING</p><h1>Market overview<span>.</span></h1><p className="subheading">A focused view of the markets that matter.</p></div>
+          <div><p className="eyebrow">NEVESHA / MARKET INTELLIGENCE</p><h1>{viewTitles[activeView]}<span>.</span></h1><p className="subheading">{activeView==="watchlist"?"Keep the companies you follow in one focused place.":activeView==="markets"?"A wider view of benchmark indices across major exchanges.":activeView==="movers"?"See which saved symbols are moving the most today.":activeView==="commodities"?"Explore global metal benchmarks and material pricing context.":"A clear snapshot of the markets, without the noise."}</p></div>
           <button className="refresh-button" onClick={loadMarket} disabled={refreshing}><Activity size={15} className={refreshing ? "spin" : ""}/>{refreshing ? "Refreshing" : "Refresh data"}</button>
         </section>
 
-        <section className="index-grid" id="markets">
-          {indexes.map(item => <article className="index-card" key={item.symbol}>
+        {(activeView === "overview" || activeView === "markets") && <section className="index-grid" id="markets">
+          {visibleIndexes.map(item => <article className="index-card" key={item.symbol}>
             <div className="card-top"><span>{item.name}</span><span className="index-market">{item.market}</span></div>
             <div className="index-price">{item.quote ? item.quote.price.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : "—"}</div>
             <div className="index-bottom">{item.quote ? <Change value={item.quote.changePercent}/> : <span className="muted">Data unavailable</span>}<span className="index-currency">{item.quote?.currency || ""}</span></div>
             <MiniChart points={item.quote?.history || []} positive={(item.quote?.changePercent || 0) >= 0}/>
           </article>)}
-        </section>
+        </section>}
 
-        <section className="commodity-section" id="commodities"><div className="commodity-heading"><div><p className="eyebrow">GLOBAL COMMODITIES</p><h2>Precious metals & materials</h2></div><span>Market-linked futures · USD</span></div><div className="commodity-grid">{commodities.map(item => <article className="commodity-card" key={item.symbol}><div><span>{item.name}</span><small>{item.market}</small></div><strong>{item.quote ? item.quote.price.toLocaleString("en-US",{maximumFractionDigits:2}) : "—"}</strong><div>{item.quote ? <Change value={item.quote.changePercent}/> : <span className="muted">Quote unavailable</span>}<small>{item.quote?.currency || "USD"}{usdInr && item.quote ? ` · ≈ ₹${(item.quote.price * usdInr).toLocaleString("en-IN",{maximumFractionDigits:0})}/oz` : ""}</small></div></article>)}<article className="commodity-card diamond-card"><div><span>Diamonds</span><small>GLOBAL · PRICE GUIDANCE</small></div><strong>Price varies</strong><p>No single live spot price. Valuation depends on cut, colour, clarity, carat, certification and market.</p><a href="https://www.gia.edu/diamond-quality-factor" target="_blank" rel="noreferrer">Understand diamond grading ↗</a></article></div><p className="commodity-footnote">Gold and silver futures are indicative global benchmarks, not local jewellery retail prices. Quotes may be delayed. Diamond values are not represented as live exchange prices.</p></section>
+        {activeView === "commodities" && <section className="commodity-section" id="commodities"><div className="commodity-heading"><div><p className="eyebrow">GLOBAL COMMODITIES</p><h2>Precious metals & materials</h2></div><span>Market-linked futures · USD</span></div><div className="commodity-grid">{commodities.map(item => <article className="commodity-card" key={item.symbol}><div><span>{item.name}</span><small>{item.market}</small></div><strong>{item.quote ? item.quote.price.toLocaleString("en-US",{maximumFractionDigits:2}) : "—"}</strong><div>{item.quote ? <Change value={item.quote.changePercent}/> : <span className="muted">Quote unavailable</span>}<small>{item.quote?.currency || "USD"}{usdInr && item.quote ? ` · ≈ ₹${(item.quote.price * usdInr).toLocaleString("en-IN",{maximumFractionDigits:0})}/oz` : ""}</small></div></article>)}<article className="commodity-card diamond-card"><div><span>Diamonds</span><small>GLOBAL · PRICE GUIDANCE</small></div><strong>Price varies</strong><p>No single live spot price. Valuation depends on cut, colour, clarity, carat, certification and market.</p><a href="https://www.gia.edu/diamond-quality-factor" target="_blank" rel="noreferrer">Understand diamond grading ↗</a></article></div><p className="commodity-footnote">Gold and silver futures are indicative global benchmarks, not local jewellery retail prices. Quotes may be delayed. Diamond values are not represented as live exchange prices.</p></section>}
 
-        <section className="content-grid">
-          <div className="panel chart-panel">
+        {(activeView === "overview" || activeView === "watchlist" || activeView === "movers") && <section className="content-grid">
+          {activeView === "overview" && <div className="panel chart-panel">
             <div className="panel-header"><div><p className="eyebrow">MARKET EXPLORER</p><h2>Price movement</h2></div><div className="chart-symbol">{activeQuote?.shortName || activeSymbol}</div></div>
             <div className="stock-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search stocks, companies or symbols…" aria-label="Search stocks"/>{search && <button onClick={() => setSearch("")} aria-label="Clear search"><X size={15}/></button>}
               {search.length >= 2 && <div className="search-results">{searching && <div className="search-hint">Searching markets…</div>}{!searching && results.length === 0 && <div className="search-hint">No matching securities found.</div>}{results.map(result => <button key={result.symbol} onClick={() => { setActiveSymbol(result.symbol); setSearch(""); setResults([]); }}><span><b>{result.symbol}</b><small>{result.name} · {result.exchange}</small></span><Plus size={16} onClick={e => { e.stopPropagation(); addToWatchlist(result.symbol); }}/></button>)}</div>}
@@ -480,22 +479,23 @@ function App() {
             <div className="chart-axis"><span>OPEN</span><span>INTRADAY</span><span>LATEST</span></div>
             <div className="chart-stats"><div><small>PREVIOUS CLOSE</small><b>{activeQuote ? money(activeQuote.previousClose, activeQuote.currency) : "—"}</b></div><div><small>DAY HIGH</small><b>{activeQuote ? money(activeQuote.dayHigh, activeQuote.currency) : "—"}</b></div><div><small>DAY LOW</small><b>{activeQuote ? money(activeQuote.dayLow, activeQuote.currency) : "—"}</b></div><div><small>VOLUME</small><b>{compact(activeQuote?.volume)}</b></div></div>
             <div className="chart-disclaimer">Intraday snapshots · Data supplied by Yahoo Finance. Availability and delay vary by exchange.</div>
-          </div>
+          </div>}
 
           <div className="right-column">
-            <section className="panel watch-panel" id="watchlist">
+            {activeView === "watchlist" && <section className="panel watch-panel" id="watchlist">
               <div className="panel-header"><div><p className="eyebrow">YOUR TRACKER</p><h2>Watchlist</h2></div><span className="count-pill">{watchlist.length} / 20</span></div>
-              {loading && watchlist.length === 0 ? <div className="table-empty">Loading watchlist…</div> : watchlist.length === 0 ? <div className="table-empty">Search for a company to add your first stock.</div> : <div className="watch-list">{watchlist.map(item => <div className="watch-row" key={item.symbol}><button className="watch-name" onClick={() => setActiveSymbol(item.symbol)}><b>{item.symbol.replace(".NS","")}</b><small>{item.shortName || (item.symbol.endsWith(".NS") ? "NSE · INDIA" : item.symbol)}</small></button><div className="watch-graph"><MiniChart points={item.history || []} positive={(item.changePercent || 0) >= 0}/></div><div className="watch-value"><b>{item.unavailable ? "—" : money(item.price, item.currency)}</b>{item.unavailable ? <small>Unavailable</small> : <Change value={item.changePercent}/>}</div><button className="remove-watch" onClick={() => removeFromWatchlist(item.symbol)} aria-label={`Remove ${item.symbol}`}><X size={13}/></button></div>)}</div>}
+              <div className="stock-search watch-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Find a company or ticker to add…" aria-label="Search stocks to add"/>{search && <button onClick={() => setSearch("")} aria-label="Clear search"><X size={15}/></button>}{search.length >= 2 && <div className="search-results">{searching && <div className="search-hint">Searching markets…</div>}{!searching && results.length === 0 && <div className="search-hint">No matching securities found.</div>}{results.map(result => <button key={result.symbol} onClick={() => { setActiveSymbol(result.symbol); setActiveView("overview"); setSearch(""); setResults([]); }}><span><b>{result.symbol}</b><small>{result.name} · {result.exchange}</small></span><Plus size={16} onClick={e => { e.stopPropagation(); addToWatchlist(result.symbol); }}/></button>)}</div>}</div>
+              {loading && watchlist.length === 0 ? <div className="table-empty">Your watchlist is empty. Search above to add your first company.</div> : watchlist.length === 0 ? <div className="table-empty">Search for a company to add your first stock.</div> : <div className="watch-list">{watchlist.map(item => <div className="watch-row" key={item.symbol}><button className="watch-name" onClick={() => setActiveSymbol(item.symbol)}><b>{item.symbol.replace(".NS","")}</b><small>{item.shortName || (item.symbol.endsWith(".NS") ? "NSE · INDIA" : item.symbol)}</small></button><div className="watch-graph"><MiniChart points={item.history || []} positive={(item.changePercent || 0) >= 0}/></div><div className="watch-value"><b>{item.unavailable ? "—" : money(item.price, item.currency)}</b>{item.unavailable ? <small>Unavailable</small> : <Change value={item.changePercent}/>}</div><button className="remove-watch" onClick={() => removeFromWatchlist(item.symbol)} aria-label={`Remove ${item.symbol}`}><X size={13}/></button></div>)}</div>}
               <div className="watch-foot"><span>Saved in this browser</span><button onClick={() => document.querySelector(".stock-search input")?.focus()}>Find a stock <ArrowUpRight size={13}/></button></div>
-            </section>
+            </section>}
 
-            <section className="panel movers-panel" id="movers">
+            { (activeView === "overview" || activeView === "movers") && <section className="panel movers-panel" id="movers">
               <div className="panel-header"><div><p className="eyebrow">WATCHLIST SNAPSHOT</p><h2>Top movers</h2></div><TrendingUp size={18} className="panel-icon"/></div>
               {movers.length ? movers.slice(0,4).map(item => <div className="mover-row" key={item.symbol}><span className="mover-symbol">{item.symbol.replace(".NS","")}</span><MiniChart points={item.history || []} positive={(item.changePercent || 0) >= 0}/><Change value={item.changePercent}/></div>) : <div className="table-empty">Mover data will appear when quotes are available.</div>}
               <p className="movers-caption">Based on your saved watchlist, not the entire exchange.</p>
-            </section>
+            </section>}
           </div>
-        </section>
+        </section>}
 
         {error && <div className="notice-bar"><CircleHelp size={15}/>{error}</div>}
         <footer className="dashboard-footer"><span>NEVESHA <i>·</i> MARKET INTELLIGENCE</span><span>{lastUpdated ? `UPDATED ${lastUpdated.toLocaleTimeString()}` : "WAITING FOR DATA"} <i>·</i> DATA MAY BE DELAYED</span></footer>
