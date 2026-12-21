@@ -60,3 +60,61 @@
 /* Uploaded NEVESHA brand mark */
 .brand-image{display:block;object-fit:contain;flex:none}.auth-brand-image{width:35px;height:35px}.side-brand-image{width:30px;height:30px}.loading-brand-image{width:42px;height:42px;margin:0 auto;border-radius:9px}
 @media(max-width:650px){.auth-brand-image{width:29px;height:29px}}
+
+
+/* NEVESHA first-visit experience selection */
+.experience-page{min-height:100vh;padding:30px clamp(22px,6vw,88px) 24px;background:radial-gradient(ellipse at 50% 0%,#17241d 0%,transparent 43%),#090d0c;color:#edf2ed;display:flex;flex-direction:column}
+.experience-header{display:flex;align-items:center;justify-content:space-between;max-width:1320px;width:100%;margin:0 auto}
+.experience-brand{display:flex;align-items:center;gap:11px;font:800 13px Manrope,sans-serif;letter-spacing:.2em}
+.experience-brand img{width:34px;height:34px;object-fit:contain}
+.experience-step{display:flex;align-items:center;gap:10px;color:#829087;font:9px "DM Mono",monospace;letter-spacing:.13em}
+.experience-step i{width:5px;height:5px;border-radius:50%;background:#8eb69a}
+.experience-intro{max-width:1320px;width:100%;margin:clamp(54px,9vh,100px) auto 35px;text-align:center}
+.experience-eyebrow{color:#8eaa95;font:9px "DM Mono",monospace;letter-spacing:.16em}
+.experience-intro h1{margin:15px 0 12px;font:600 clamp(36px,5vw,58px)/1.1 Manrope,sans-serif;letter-spacing:-.055em}
+.experience-intro p{max-width:510px;margin:0 auto;color:#89968d;font-size:13px;line-height:1.7}
+.preset-grid{width:100%;max-width:1120px;margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.preset-card{min-height:300px;padding:23px 23px 21px;display:flex;flex-direction:column;align-items:flex-start;border:1px solid #29342e;border-radius:9px;background:linear-gradient(145deg,#121a16,#0e1411);color:#e9eee9;text-align:left;transition:border-color .2s,background .2s,transform .2s}
+.preset-card:hover{border-color:#607b68;transform:translateY(-2px)}
+.preset-card.preset-selected{border-color:#91b29a;background:linear-gradient(145deg,#18251d,#101713);box-shadow:inset 0 0 0 1px #91b29a22}
+.preset-top{width:100%;display:flex;align-items:center;justify-content:space-between;margin-bottom:25px}
+.preset-icon{width:43px;height:43px;display:grid;place-items:center;border:1px solid #35443a;border-radius:8px;background:#18221b;font-size:19px}
+.preset-radio{width:19px;height:19px;display:grid;place-items:center;border:1px solid #526157;border-radius:50%;color:#102017;font-size:11px}
+.preset-selected .preset-radio{border-color:#a9c8ae;background:#a9c8ae}
+.preset-title{font:600 20px Manrope,sans-serif;letter-spacing:-.03em}
+.preset-label{margin-top:5px;color:#9eb4a2;font-size:11px}
+.preset-description{min-height:53px;margin-top:17px;color:#89968d;font-size:11px;line-height:1.7}
+.preset-features{display:grid;gap:9px;margin-top:19px;color:#b7c2b9;font-size:10px}
+.preset-features span{display:flex;align-items:center;gap:9px}
+.preset-features i{width:5px;height:5px;border-radius:50%;background:#83aa8e}
+.experience-footer{width:100%;max-width:1120px;margin:25px auto 0;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.experience-footer>span{color:#748178;font-size:10px;line-height:1.6}
+.experience-continue{min-width:142px;height:44px;display:flex;align-items:center;justify-content:center;gap:12px;padding:0 17px;border:1px solid #9cbaa3;border-radius:6px;background:#a8c5ad;color:#102017;font-size:11px;font-weight:700;transition:background .2s,transform .2s}
+.experience-continue:hover{background:#c0d8c4;transform:translateY(-1px)}
+.experience-note{margin:18px auto 0;color:#58655d;font-size:9px;text-align:center}
+.settings-trigger{width:100%}
+.settings-backdrop{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:20px;background:#030605b8;backdrop-filter:blur(7px)}
+.settings-dialog{width:min(100%,520px);padding:25px;border:1px solid #344139;border-radius:10px;background:#101713;box-shadow:0 25px 90px #0009}
+.settings-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px}
+.settings-dialog-head h2{margin:8px 0 0;font:600 25px Manrope,sans-serif;letter-spacing:-.04em}
+.settings-close{width:32px;height:32px;display:grid;place-items:center;border:1px solid #354139;border-radius:6px;background:#151e18;color:#aab7ac}
+.settings-copy{margin:14px 0 20px;color:#87948a;font-size:11px;line-height:1.7}
+.settings-preset-list{display:grid;gap:8px}
+.settings-preset{width:100%;display:grid;grid-template-columns:35px 1fr auto;align-items:center;gap:12px;padding:13px;border:1px solid #29352e;border-radius:7px;background:#0d1310;color:#e4ebe5;text-align:left}
+.settings-preset.active{border-color:#8eae97;background:#17231a}
+.settings-preset-icon{font-size:18px}
+.settings-preset b,.settings-preset small{display:block}
+.settings-preset b{font-size:11px}
+.settings-preset small{margin-top:4px;color:#829087;font-size:9px;line-height:1.5}
+.settings-preset-check{color:#8eaa95;font:8px "DM Mono",monospace;letter-spacing:.08em}
+.experience-simple .dashboard-content{font-size:1.08em}
+.experience-simple .nav-link{padding:14px 12px;font-size:13px}
+.experience-simple .index-card{min-height:150px;padding:19px}
+.experience-simple .index-price{font-size:23px}
+.experience-simple .subheading,.experience-simple .chart-disclaimer{font-size:12px;line-height:1.7}
+.experience-quick .dashboard-content{padding-top:27px}
+.experience-quick .index-card{min-height:124px;padding:13px}
+.experience-quick .panel{padding:15px}
+.experience-quick .index-price{font-size:19px}
+@media(max-width:760px){.experience-page{padding:22px 18px}.experience-intro{margin:52px auto 25px}.preset-grid{grid-template-columns:1fr;gap:10px}.preset-card{min-height:0;padding:18px}.preset-top{margin-bottom:14px}.preset-description{min-height:0;margin-top:10px}.preset-features{grid-template-columns:1fr 1fr;margin-top:15px}.experience-footer{align-items:stretch;flex-direction:column}.experience-continue{width:100%}.experience-note{line-height:1.6}.experience-step{font-size:7px}}
+@media(prefers-reduced-motion:reduce){.preset-card,.experience-continue{transition:none}}
