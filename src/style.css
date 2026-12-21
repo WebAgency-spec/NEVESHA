@@ -54,3 +54,5 @@
 .auth-loading p{font:10px "DM Mono",monospace;letter-spacing:.08em}
 @media(max-width:850px){.auth-page{grid-template-columns:minmax(0,1fr) minmax(360px,.95fr)}.auth-story{padding:30px 4vw}.quote-stage h1{font-size:clamp(32px,5vw,48px)}.auth-panel{padding:40px 30px 22px}}
 @media(max-width:650px){.auth-page{grid-template-columns:1fr}.auth-story{min-height:250px;padding:23px 25px 20px;border-right:0;border-bottom:1px solid #29342e}.auth-brand{font-size:11px}.auth-brand-mark{width:29px;height:29px;font-size:14px}.story-center{padding:28px 0 24px}.story-kicker{font-size:8px}.quote-mark{height:33px;margin-top:12px;font-size:57px}.quote-stage h1{max-width:470px;font-size:clamp(24px,7vw,35px)}.quote-rule{margin:15px 0 8px}.quote-caption{font-size:10px}.story-bottom{font-size:7px}.story-orbit{right:-330px;bottom:-500px}.auth-panel{min-height:auto;padding:38px 25px 20px}.auth-panel-inner{max-width:430px}.auth-heading h2{font-size:29px}.auth-panel-footer{margin-top:40px}}
+
+/* End of NEVESHA rotating-quote authentication styles */
