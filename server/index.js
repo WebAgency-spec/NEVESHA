@@ -99,7 +99,7 @@ app.get("/api/status", async (_req, res) => {
     marketData: "NEVESHA Rates API · PPAC + Yahoo Finance",
     ratesApi: "online",
     groqSupport: process.env.GROQ_API_KEY ? "configured" : "needs_setup",
-    commodities: "gold-and-silver-retail-pending"
+    commodities: "gold-and-silver-indicative-connected"
   });
 });
 
@@ -295,7 +295,7 @@ app.get("/api/rates/docs", ratesApiLimit, (_req, res) => res.json({
   endpoints: [
     { path: "/api/rates?city=Delhi", method: "GET", description: "All available rates for a supported city." },
     { path: "/api/rates/fuel?city=Delhi", method: "GET", description: "Petrol and diesel where the provider publishes that city." },
-    { path: "/api/rates/metals?city=Delhi", method: "GET", description: "Retail gold and silver; currently unavailable until a verified provider is connected." },
+    { path: "/api/rates/metals?city=Delhi", method: "GET", description: "National indicative gold and silver rates from Bhavflow; not city jeweller retail quotes." },
     { path: "/api/rates/commodities", method: "GET", description: "Iron ore, copper and crude-oil futures benchmarks." },
     { path: "/api/rates/status", method: "GET", description: "Provider health and last successful fetch time." }
   ],
@@ -303,7 +303,7 @@ app.get("/api/rates/docs", ratesApiLimit, (_req, res) => res.json({
   notes: [
     "Fuel data is currently available only for Delhi, Mumbai, Chennai and Kolkata.",
     "Yahoo Finance futures quotes may be delayed and are not exchange-direct data.",
-    "Gold and silver are Bhavflow national indicative estimates, not Hyderabad jeweller quotes; excludes GST and making charges. CC BY 4.0."
+    "Gold and silver are Bhavflow national indicative estimates, not Hyderabad jeweller quotes; excludes GST and making charges. CC BY 4.0. Source: https://bhavflow.com/data/."
   ]
 }));
 app.get("/api/rates/fuel", ratesApiLimit, async (req, res) => {
