@@ -213,19 +213,39 @@ async function buildDailyPrices(city) {
 async function dailyPricesHandler(req, res) {
   const requestedCity = String(req.query.city || "Hyderabad").trim().toLowerCase();
   const city = DAILY_PRICE_CITIES.find(value => value.toLowerCase() === requestedCity);
-  if (!city) return res.status(400).json({ error: "Choose a supported city." });
+  if (!city) return res.status(400).json({ error: "Choose a supported city.", supportedCities: DAILY_PRICE_CITIES });
   try {
     const data = await buildDailyPrices(city);
     res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
-    res.json(data);
+    res.json({ api: "NEVESHA Rates API", apiVersion: "v1", ...data });
   } catch (error) {
     console.error("NEVESHA rates fetch failed:", error.message);
-    res.status(502).json({ error: "Rates are temporarily unavailable. Please try again shortly." });
+    res.status(502).json({ api: "NEVESHA Rates API", error: "Rates are temporarily unavailable. Please try again shortly." });
   }
 }
 
 app.get("/api/daily-prices", dailyPricesHandler);
 app.get("/api/rates", dailyPricesHandler);
+app.get("/api/rates/docs", (_req, res) => res.json({
+  name: "NEVESHA Rates API",
+  version: "v1",
+  description: "Normalized market and daily-price data. Values are returned only when a provider supplies a valid quote.",
+  database: "none-required",
+  cacheTtlSeconds: DAILY_CACHE_MS / 1000,
+  endpoints: [
+    { path: "/api/rates?city=Delhi", method: "GET", description: "All available rates for a supported city." },
+    { path: "/api/rates/fuel?city=Delhi", method: "GET", description: "Petrol and diesel where the provider publishes that city." },
+    { path: "/api/rates/metals?city=Delhi", method: "GET", description: "Retail gold and silver; currently unavailable until a verified provider is connected." },
+    { path: "/api/rates/commodities", method: "GET", description: "Iron ore, copper and crude-oil futures benchmarks." },
+    { path: "/api/rates/status", method: "GET", description: "Provider health and last successful fetch time." }
+  ],
+  supportedCities: DAILY_PRICE_CITIES,
+  notes: [
+    "Fuel data is currently available only for Delhi, Mumbai, Chennai and Kolkata.",
+    "Yahoo Finance futures quotes may be delayed and are not exchange-direct data.",
+    "Gold and silver are not estimated or filled with placeholder values."
+  ]
+}));
 app.get("/api/rates/fuel", async (req, res) => {
   const requestedCity = String(req.query.city || "Hyderabad").trim().toLowerCase();
   const city = DAILY_PRICE_CITIES.find(value => value.toLowerCase() === requestedCity);
