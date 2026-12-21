@@ -19,6 +19,7 @@ const INDEXES = [
   { symbol: "^AXJO", name: "ASX 200", market: "ASX · AUSTRALIA" }
 ];
 const DEFAULT_WATCHLIST = [];
+const LEGACY_SEEDED_WATCHLIST = ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS", "ICICIBANK.NS", "SBIN.NS", "ITC.NS", "BHARTIARTL.NS", "AAPL", "MSFT", "NVDA", "AMZN"];
 const money = (value, currency = "INR") => new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
 const compact = (value) => value == null ? "—" : new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 2 }).format(value);
 const signed = (value) => `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
@@ -366,7 +367,10 @@ function App() {
       const commodityData = await Promise.all([{symbol:"GC=F",name:"Gold futures",market:"GLOBAL · USD / TROY OZ"},{symbol:"SI=F",name:"Silver futures",market:"GLOBAL · USD / TROY OZ"}].map(async item => { try { return { ...item, quote: await getQuote(item.symbol) }; } catch { return { ...item, quote: null }; } }));
       setCommodities(commodityData);
       try { const fx = await getQuote("USDINR=X"); setUsdInr(fx.price); } catch { setUsdInr(null); }
-      const savedSymbols = JSON.parse(localStorage.getItem("nevesha-watchlist") || "[]");
+      const storedSymbols = JSON.parse(localStorage.getItem("nevesha-watchlist") || "[]");
+      const migrated = localStorage.getItem("nevesha-watchlist-cleanup-v1") === "1";
+      const savedSymbols = migrated ? storedSymbols : storedSymbols.filter(symbol => !LEGACY_SEEDED_WATCHLIST.includes(symbol));
+      localStorage.setItem("nevesha-watchlist-cleanup-v1", "1");
       const symbols = [...new Set([...DEFAULT_WATCHLIST, ...savedSymbols])].slice(0, 20);
       localStorage.setItem("nevesha-watchlist", JSON.stringify(symbols));
       const rows = await Promise.all(symbols.map(async symbol => {
@@ -457,13 +461,11 @@ function App() {
           <button className="refresh-button" onClick={loadMarket} disabled={refreshing}><Activity size={15} className={refreshing ? "spin" : ""}/>{refreshing ? "Refreshing" : "Refresh data"}</button>
         </section>
 
-        {(activeView === "overview" || activeView === "markets") && <section className="index-grid" id="markets">
-          {visibleIndexes.map(item => <article className="index-card" key={item.symbol}>
-            <div className="card-top"><span>{item.name}</span><span className="index-market">{item.market}</span></div>
-            <div className="index-price">{item.quote ? item.quote.price.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : "—"}</div>
-            <div className="index-bottom">{item.quote ? <Change value={item.quote.changePercent}/> : <span className="muted">Data unavailable</span>}<span className="index-currency">{item.quote?.currency || ""}</span></div>
-            <MiniChart points={item.quote?.history || []} positive={(item.quote?.changePercent || 0) >= 0}/>
-          </article>)}
+        {(activeView === "overview" || activeView === "markets") && <section className="market-board" id="markets">
+          <div className="market-board-head"><div><p className="eyebrow">{activeView === "markets" ? "GLOBAL BENCHMARKS" : "KEY BENCHMARKS"}</p><h2>{activeView === "markets" ? "Indices around the world" : "Market pulse"}</h2></div><span>{activeView === "markets" ? "10 exchanges" : "A quick read on major indices"}</span></div>
+          <div className="market-table-wrap"><table className="market-table"><thead><tr><th>INDEX</th><th>EXCHANGE</th><th>LAST VALUE</th><th>DAY CHANGE</th><th>DETAIL</th></tr></thead><tbody>
+            {visibleIndexes.map(item => <tr key={item.symbol} onClick={() => { setActiveSymbol(item.symbol); setActiveView("overview"); }}><td><b>{item.name}</b><small>{item.market.split("·")[1]?.trim() || item.market}</small></td><td>{item.market.split("·")[0]?.trim() || "GLOBAL"}</td><td className="market-last">{item.quote ? item.quote.price.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : "—"} <small>{item.quote?.currency || ""}</small></td><td>{item.quote ? <Change value={item.quote.changePercent}/> : <span className="muted">Unavailable</span>}</td><td><button className="market-detail-link" onClick={event => { event.stopPropagation(); setActiveSymbol(item.symbol); setActiveView("overview"); }}>View chart <ArrowRight size={13}/></button></td></tr>)}
+          </tbody></table></div>
         </section>}
 
         {activeView === "commodities" && <section className="commodity-section" id="commodities"><div className="commodity-heading"><div><p className="eyebrow">GLOBAL COMMODITIES</p><h2>Precious metals & materials</h2></div><span>Market-linked futures · USD</span></div><div className="commodity-grid">{commodities.map(item => <article className="commodity-card" key={item.symbol}><div><span>{item.name}</span><small>{item.market}</small></div><strong>{item.quote ? item.quote.price.toLocaleString("en-US",{maximumFractionDigits:2}) : "—"}</strong><div>{item.quote ? <Change value={item.quote.changePercent}/> : <span className="muted">Quote unavailable</span>}<small>{item.quote?.currency || "USD"}{usdInr && item.quote ? ` · ≈ ₹${(item.quote.price * usdInr).toLocaleString("en-IN",{maximumFractionDigits:0})}/oz` : ""}</small></div></article>)}<article className="commodity-card diamond-card"><div><span>Diamonds</span><small>GLOBAL · PRICE GUIDANCE</small></div><strong>Price varies</strong><p>No single live spot price. Valuation depends on cut, colour, clarity, carat, certification and market.</p><a href="https://www.gia.edu/diamond-quality-factor" target="_blank" rel="noreferrer">Understand diamond grading ↗</a></article></div><p className="commodity-footnote">Gold and silver futures are indicative global benchmarks, not local jewellery retail prices. Quotes may be delayed. Diamond values are not represented as live exchange prices.</p></section>}
@@ -485,13 +487,13 @@ function App() {
             {activeView === "watchlist" && <section className="panel watch-panel" id="watchlist">
               <div className="panel-header"><div><p className="eyebrow">YOUR TRACKER</p><h2>Watchlist</h2></div><span className="count-pill">{watchlist.length} / 20</span></div>
               <div className="stock-search watch-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Find a company or ticker to add…" aria-label="Search stocks to add"/>{search && <button onClick={() => setSearch("")} aria-label="Clear search"><X size={15}/></button>}{search.length >= 2 && <div className="search-results">{searching && <div className="search-hint">Searching markets…</div>}{!searching && results.length === 0 && <div className="search-hint">No matching securities found.</div>}{results.map(result => <button key={result.symbol} onClick={() => { setActiveSymbol(result.symbol); setActiveView("overview"); setSearch(""); setResults([]); }}><span><b>{result.symbol}</b><small>{result.name} · {result.exchange}</small></span><Plus size={16} onClick={e => { e.stopPropagation(); addToWatchlist(result.symbol); }}/></button>)}</div>}</div>
-              {loading && watchlist.length === 0 ? <div className="table-empty">Your watchlist is empty. Search above to add your first company.</div> : watchlist.length === 0 ? <div className="table-empty">Search for a company to add your first stock.</div> : <div className="watch-list">{watchlist.map(item => <div className="watch-row" key={item.symbol}><button className="watch-name" onClick={() => setActiveSymbol(item.symbol)}><b>{item.symbol.replace(".NS","")}</b><small>{item.shortName || (item.symbol.endsWith(".NS") ? "NSE · INDIA" : item.symbol)}</small></button><div className="watch-graph"><MiniChart points={item.history || []} positive={(item.changePercent || 0) >= 0}/></div><div className="watch-value"><b>{item.unavailable ? "—" : money(item.price, item.currency)}</b>{item.unavailable ? <small>Unavailable</small> : <Change value={item.changePercent}/>}</div><button className="remove-watch" onClick={() => removeFromWatchlist(item.symbol)} aria-label={`Remove ${item.symbol}`}><X size={13}/></button></div>)}</div>}
+              {loading && watchlist.length === 0 ? <div className="table-empty">Your watchlist is empty. Search above to add your first company.</div> : watchlist.length === 0 ? <div className="table-empty">Search for a company to add your first stock.</div> : <div className="watch-list">{watchlist.map(item => <div className="watch-row" key={item.symbol}><button className="watch-name" onClick={() => setActiveSymbol(item.symbol)}><b>{item.symbol.replace(".NS","")}</b><small>{item.shortName || (item.symbol.endsWith(".NS") ? "NSE · INDIA" : item.symbol)}</small></button><div className="watch-value"><b>{item.unavailable ? "—" : money(item.price, item.currency)}</b>{item.unavailable ? <small>Unavailable</small> : <Change value={item.changePercent}/>}</div><button className="remove-watch" onClick={() => removeFromWatchlist(item.symbol)} aria-label={`Remove ${item.symbol}`}><X size={13}/></button></div>)}</div>}
               <div className="watch-foot"><span>Saved in this browser</span><button onClick={() => document.querySelector(".stock-search input")?.focus()}>Find a stock <ArrowUpRight size={13}/></button></div>
             </section>}
 
             { (activeView === "overview" || activeView === "movers") && <section className="panel movers-panel" id="movers">
               <div className="panel-header"><div><p className="eyebrow">WATCHLIST SNAPSHOT</p><h2>Top movers</h2></div><TrendingUp size={18} className="panel-icon"/></div>
-              {movers.length ? movers.slice(0,4).map(item => <div className="mover-row" key={item.symbol}><span className="mover-symbol">{item.symbol.replace(".NS","")}</span><MiniChart points={item.history || []} positive={(item.changePercent || 0) >= 0}/><Change value={item.changePercent}/></div>) : <div className="table-empty">Mover data will appear when quotes are available.</div>}
+              {movers.length ? movers.slice(0,4).map(item => <div className="mover-row" key={item.symbol}><span className="mover-rank">{String(movers.indexOf(item)+1).padStart(2,"0")}</span><span className="mover-symbol">{item.symbol.replace(".NS","")}</span><Change value={item.changePercent}/></div>) : <div className="table-empty">Mover data will appear when quotes are available.</div>}
               <p className="movers-caption">Based on your saved watchlist, not the entire exchange.</p>
             </section>}
           </div>
