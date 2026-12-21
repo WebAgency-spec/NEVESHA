@@ -10,9 +10,15 @@ const INDEXES = [
   { symbol: "^NSEI", name: "NIFTY 50", market: "NSE · INDIA" },
   { symbol: "^BSESN", name: "SENSEX", market: "BSE · INDIA" },
   { symbol: "^GSPC", name: "S&P 500", market: "NYSE · USA" },
-  { symbol: "^IXIC", name: "NASDAQ", market: "NASDAQ · USA" }
+  { symbol: "^IXIC", name: "NASDAQ", market: "NASDAQ · USA" },
+  { symbol: "^FTSE", name: "FTSE 100", market: "LSE · UK" },
+  { symbol: "^GDAXI", name: "DAX", market: "XETRA · GERMANY" },
+  { symbol: "^N225", name: "NIKKEI 225", market: "TSE · JAPAN" },
+  { symbol: "^HSI", name: "HANG SENG", market: "HKEX · HONG KONG" },
+  { symbol: "^KS11", name: "KOSPI", market: "KRX · SOUTH KOREA" },
+  { symbol: "^AXJO", name: "ASX 200", market: "ASX · AUSTRALIA" }
 ];
-const DEFAULT_WATCHLIST = ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS"];
+const DEFAULT_WATCHLIST = ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS", "ICICIBANK.NS", "SBIN.NS", "ITC.NS", "BHARTIARTL.NS", "AAPL", "MSFT", "NVDA", "AMZN"];
 const money = (value, currency = "INR") => new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
 const compact = (value) => value == null ? "—" : new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 2 }).format(value);
 const signed = (value) => `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
@@ -234,13 +240,20 @@ function FriendlyGuide() {
     return "Good question! I can help with your practice wallet, sample shares, and beginner market words like stock, share and risk. Try asking one of those.";
   };
 
-  const ask = (value = question) => {
-    const clean = value.trim();
-    if (!clean) return;
-    setMessages(current => [...current, { from: "you", text: clean }, { from: "robot", text: replyTo(clean) }]);
-    setQuestion("");
-    setExpression("happy");
-    window.setTimeout(() => setExpression("idle"), 900);
+  const [chatBusy, setChatBusy] = useState(false);
+  const ask = async (value = question) => {
+    const clean = value.trim().slice(0, 700);
+    if (!clean || chatBusy) return;
+    setMessages(current => [...current, { from: "you", text: clean }]);
+    setQuestion(""); setChatBusy(true); setExpression("thinking");
+    try {
+      const response = await fetch("/api/support/chat", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ message: clean }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "NEO is using the built-in help guide right now.");
+      setMessages(current => [...current, { from: "robot", text: data.reply }]);
+    } catch {
+      setMessages(current => [...current, { from: "robot", text: replyTo(clean) + " (Built-in help is available; AI support may be temporarily unavailable.)" }]);
+    } finally { setChatBusy(false); setExpression("happy"); window.setTimeout(() => setExpression("idle"), 900); }
   };
 
   const buy = (stock) => {
@@ -293,7 +306,7 @@ function FriendlyGuide() {
         <div className="neo-prompts">
           {["What is a stock?", "Explain risk", "Show my balance"].map(prompt => <button key={prompt} onClick={() => ask(prompt)}>{prompt}</button>)}
         </div>
-        <form className="neo-compose" onSubmit={event => { event.preventDefault(); ask(); }}><input value={question} onChange={event => setQuestion(event.target.value)} placeholder="Ask NEO a question…" aria-label="Ask NEO a question"/><button type="submit" disabled={!question.trim()}>Send <ArrowRight size={14}/></button></form>
+        <form className="neo-compose" onSubmit={event => { event.preventDefault(); ask(); }}><input value={question} onChange={event => setQuestion(event.target.value)} placeholder="Ask NEO a question…" aria-label="Ask NEO a question"/><button type="submit" disabled={!question.trim() || chatBusy}>{chatBusy ? "Thinking…" : "Send"} <ArrowRight size={14}/></button></form>
       </div>
       <div className="neo-wallet-card">
         <div className="neo-wallet-top"><span>YOUR PRACTICE WALLET</span><span>FICTIONAL</span></div>
@@ -326,6 +339,7 @@ function App() {
     setShowSettings(false);
   };
   const [indexes, setIndexes] = useState([]);
+  const [commodities, setCommodities] = useState([]);
   const [watchlist, setWatchlist] = useState([]);
   const [activeSymbol, setActiveSymbol] = useState("RELIANCE.NS");
   const [activeQuote, setActiveQuote] = useState(null);
@@ -347,6 +361,8 @@ function App() {
         catch { return { ...item, quote: null }; }
       }));
       setIndexes(indexData);
+      const commodityData = await Promise.all([{symbol:"GC=F",name:"Gold futures",market:"GLOBAL · USD / TROY OZ"},{symbol:"SI=F",name:"Silver futures",market:"GLOBAL · USD / TROY OZ"}].map(async item => { try { return { ...item, quote: await getQuote(item.symbol) }; } catch { return { ...item, quote: null }; } }));
+      setCommodities(commodityData);
       const symbols = JSON.parse(localStorage.getItem("nevesha-watchlist") || JSON.stringify(DEFAULT_WATCHLIST));
       const rows = await Promise.all(symbols.map(async symbol => {
         try { return await getQuote(symbol); } catch { return { symbol, unavailable: true }; }
@@ -410,6 +426,7 @@ function App() {
         <a className="nav-link" href="#watchlist"><Star size={17}/> Watchlist</a>
         <a className="nav-link" href="#markets"><Globe2 size={17}/> Markets</a>
         <a className="nav-link" href="#movers"><TrendingUp size={17}/> Market movers</a>
+        <a className="nav-link" href="#commodities"><Globe2 size={17}/> Commodities</a>
       </nav>
       <div className="side-bottom">
         <div className="side-note"><span className="live-indicator"/> MARKET DATA <small>Source availability varies</small></div>
@@ -445,6 +462,8 @@ function App() {
             <MiniChart points={item.quote?.history || []} positive={(item.quote?.changePercent || 0) >= 0}/>
           </article>)}
         </section>
+
+        <section className="commodity-section" id="commodities"><div className="commodity-heading"><div><p className="eyebrow">GLOBAL COMMODITIES</p><h2>Precious metals & materials</h2></div><span>Market-linked futures · USD</span></div><div className="commodity-grid">{commodities.map(item => <article className="commodity-card" key={item.symbol}><div><span>{item.name}</span><small>{item.market}</small></div><strong>{item.quote ? item.quote.price.toLocaleString("en-US",{maximumFractionDigits:2}) : "—"}</strong><div>{item.quote ? <Change value={item.quote.changePercent}/> : <span className="muted">Quote unavailable</span>}<small>{item.quote?.currency || "USD"}</small></div></article>)}<article className="commodity-card diamond-card"><div><span>Diamonds</span><small>GLOBAL · PRICE GUIDANCE</small></div><strong>Price varies</strong><p>No single live spot price. Valuation depends on cut, colour, clarity, carat, certification and market.</p><a href="https://www.gia.edu/diamond-quality-factor" target="_blank" rel="noreferrer">Understand diamond grading ↗</a></article></div><p className="commodity-footnote">Gold and silver futures are indicative global benchmarks, not local jewellery retail prices. Quotes may be delayed. Diamond values are not represented as live exchange prices.</p></section>
 
         <section className="content-grid">
           <div className="panel chart-panel">
