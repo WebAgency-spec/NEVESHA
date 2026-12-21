@@ -1,245 +1,206 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Activity, ArrowDownRight, ArrowUpRight, Bell, Bookmark, ChartNoAxesCombined,
+  ChevronDown, CircleHelp, Clock3, Command, Compass, Globe2, LayoutDashboard,
+  LineChart, LogOut, Menu, Plus, Search, Settings2, Star, TrendingDown,
+  TrendingUp, X
+} from "lucide-react";
 import { authClient } from "./auth-client.js";
 
-const initialStatus = {
-  api: "checking",
-  database: "checking",
-  schemaReady: false,
-  googleOAuthReady: false
-};
+const INDEXES = [
+  { symbol: "^NSEI", name: "NIFTY 50", market: "NSE · INDIA" },
+  { symbol: "^BSESN", name: "SENSEX", market: "BSE · INDIA" },
+  { symbol: "^GSPC", name: "S&P 500", market: "NYSE · USA" },
+  { symbol: "^IXIC", name: "NASDAQ", market: "NASDAQ · USA" }
+];
+const DEFAULT_WATCHLIST = ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS"];
+const money = (value, currency = "INR") => new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
+const compact = (value) => value == null ? "—" : new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 2 }).format(value);
+const signed = (value) => `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
 
-function StatusPill({ value }) {
-  const label = value === "connected" || value === "online"
-    ? "Connected"
-    : value === "checking"
-      ? "Checking"
-      : value === "not_configured"
-        ? "Needs setup"
-        : "Unavailable";
-
-  return <span className={`status-pill ${value}`}><i />{label}</span>;
+function Change({ value }) {
+  const positive = Number(value) >= 0;
+  return <span className={`change ${positive ? "positive" : "negative"}`}>{positive ? <ArrowUpRight size={14}/> : <ArrowDownRight size={14}/>} {signed(Number(value || 0))}</span>;
 }
 
-function AuthPanel({ googleOAuthReady }) {
-  const { data: session, isPending } = authClient.useSession();
-  const [mode, setMode] = useState("signin");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
+function MiniChart({ points = [], positive = true }) {
+  if (points.length < 2) return <div className="mini-chart empty-chart" />;
+  const min = Math.min(...points), max = Math.max(...points), span = max - min || 1;
+  const path = points.map((point, i) => `${(i / (points.length - 1)) * 100},${35 - ((point - min) / span) * 30}`).join(" ");
+  return <svg className="mini-chart" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points={path} fill="none" stroke={positive ? "#69c7a0" : "#e17d83"} strokeWidth="1.8" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+}
+
+function PriceChart({ points = [], positive = true }) {
+  if (points.length < 2) return <div className="chart-empty"><Activity size={22}/><span>Waiting for market data…</span></div>;
+  const min = Math.min(...points), max = Math.max(...points), span = max - min || 1;
+  const coords = points.map((point, i) => [i / (points.length - 1) * 1000, 250 - ((point - min) / span) * 220 - 15]);
+  const line = coords.map(([x,y]) => `${x},${y}`).join(" ");
+  const fill = `0,250 ${line} 1000,250`;
+  return <svg className="price-chart" viewBox="0 0 1000 270" preserveAspectRatio="none" role="img" aria-label="Intraday price chart">
+    {[45,100,155,210].map(y => <line key={y} x1="0" x2="1000" y1={y} y2={y} className="chart-grid"/>)}
+    <polygon points={fill} fill={positive ? "url(#chartGreen)" : "url(#chartRed)"}/>
+    <defs><linearGradient id="chartGreen" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#69c7a0" stopOpacity=".22"/><stop offset="100%" stopColor="#69c7a0" stopOpacity="0"/></linearGradient><linearGradient id="chartRed" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#e17d83" stopOpacity=".2"/><stop offset="100%" stopColor="#e17d83" stopOpacity="0"/></linearGradient></defs>
+    <polyline points={line} fill="none" stroke={positive ? "#69c7a0" : "#e17d83"} strokeWidth="3" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round"/>
+  </svg>;
+}
+
+async function getQuote(symbol) {
+  const response = await fetch(`/api/market/quote?symbol=${encodeURIComponent(symbol)}`);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Market data unavailable");
+  return data;
+}
+
+function App() {
+  const { data: session } = authClient.useSession();
+  const [indexes, setIndexes] = useState([]);
+  const [watchlist, setWatchlist] = useState([]);
+  const [activeSymbol, setActiveSymbol] = useState("RELIANCE.NS");
+  const [activeQuote, setActiveQuote] = useState(null);
+  const [search, setSearch] = useState("");
+  const [results, setResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [period, setPeriod] = useState("1D");
+  const [mobileNav, setMobileNav] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    setNotice("");
-
+  const loadMarket = useCallback(async () => {
+    setRefreshing(true);
     try {
-      const result = mode === "signup"
-        ? await authClient.signUp.email({ name: name.trim(), email: email.trim(), password })
-        : await authClient.signIn.email({ email: email.trim(), password });
-
-      if (result.error) throw new Error(result.error.message || "Authentication failed.");
-      setPassword("");
-      setNotice(mode === "signup" ? "Your NEVESHA account is ready." : "You're signed in.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleGoogleSignIn() {
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const result = await authClient.signIn.social({ provider: "google", callbackURL: "/" });
-      if (result?.error) throw new Error(result.error.message || "Google sign-in could not start.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Google sign-in could not start.");
-      setBusy(false);
-    }
-  }
-
-  async function handleSignOut() {
-    setError("");
-    setNotice("");
-    try {
-      const result = await authClient.signOut();
-      if (result.error) throw new Error(result.error.message || "Sign out failed.");
-      setNotice("You have been signed out.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign out failed.");
-    }
-  }
-
-  return (
-    <section className="auth-panel" aria-labelledby="account-title">
-      <div className="auth-heading">
-        <div>
-          <p className="eyebrow">YOUR WORKSPACE</p>
-          <h2 id="account-title">Account access</h2>
-        </div>
-        <span className="auth-provider">POWERED BY BETTER AUTH</span>
-      </div>
-
-      {isPending ? (
-        <p className="auth-muted">Checking your session…</p>
-      ) : session?.user ? (
-        <div className="signed-in">
-          <div className="avatar-mark">{(session.user.name || session.user.email || "N").slice(0, 1).toUpperCase()}</div>
-          <div className="signed-in-copy">
-            <strong>Welcome, {session.user.name || "investor"}.</strong>
-            <span>{session.user.email}</span>
-          </div>
-          <button className="secondary-button" type="button" onClick={handleSignOut}>Sign out</button>
-        </div>
-      ) : (
-        <>
-          <p className="auth-muted">
-            {mode === "signup" ? "Create an account to keep your watchlists and simulated portfolio." : "Sign in to access your personal market workspace."}
-          </p>
-          <button className="google-button" type="button" onClick={handleGoogleSignIn} disabled={!googleOAuthReady || busy}>
-            <span className="google-g" aria-hidden="true">G</span>
-            {busy ? "Connecting…" : "Continue with Google"}
-          </button>
-          {!googleOAuthReady && <p className="google-hint">Google sign-in is ready in the code. Add the Google OAuth keys in Render to activate it.</p>}
-          <div className="auth-divider"><span>OR USE EMAIL</span></div>
-          <form className="auth-form" onSubmit={handleSubmit}>
-            {mode === "signup" && (
-              <label>
-                <span>DISPLAY NAME</span>
-                <input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" required maxLength={80} />
-              </label>
-            )}
-            <label>
-              <span>EMAIL ADDRESS</span>
-              <input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required />
-            </label>
-            <label>
-              <span>PASSWORD</span>
-              <input type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" minLength={8} maxLength={128} required />
-            </label>
-            {error && <p className="auth-message error-message" role="alert">{error}</p>}
-            {notice && <p className="auth-message success-message" role="status">{notice}</p>}
-            <button className="primary-button" type="submit" disabled={busy}>
-              {busy ? "Please wait…" : mode === "signup" ? "Create account" : "Sign in"}
-            </button>
-          </form>
-          <button
-            className="mode-switch"
-            type="button"
-            onClick={() => {
-              setMode(mode === "signup" ? "signin" : "signup");
-              setError("");
-              setNotice("");
-            }}
-          >
-            {mode === "signup" ? "Already have an account? Sign in" : "New to NEVESHA? Create an account"}
-          </button>
-        </>
-      )}
-      {error && session?.user && <p className="auth-message error-message" role="alert">{error}</p>}
-      {notice && session?.user && <p className="auth-message success-message" role="status">{notice}</p>}
-    </section>
-  );
-}
-
-export default function App() {
-  const [status, setStatus] = useState(initialStatus);
-  const [checkedAt, setCheckedAt] = useState("");
-
-  useEffect(() => {
-    let active = true;
-
-    async function checkStatus() {
-      try {
-        const response = await fetch("/api/status", { headers: { Accept: "application/json" } });
-        const data = await response.json();
-        if (!active) return;
-
-        setStatus({
-          api: data.api === "online" ? "online" : "unavailable",
-          database: data.database ?? "unavailable",
-          schemaReady: Boolean(data.schemaReady),
-          googleOAuthReady: Boolean(data.googleOAuthReady)
-        });
-        setCheckedAt(new Date().toLocaleTimeString());
-      } catch {
-        if (!active) return;
-        setStatus({ ...initialStatus, api: "unavailable", database: "unavailable" });
-      }
-    }
-
-    checkStatus();
-    const timer = window.setInterval(checkStatus, 15000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
+      const indexData = await Promise.all(INDEXES.map(async item => {
+        try { return { ...item, quote: await getQuote(item.symbol) }; }
+        catch { return { ...item, quote: null }; }
+      }));
+      setIndexes(indexData);
+      const symbols = JSON.parse(localStorage.getItem("nevesha-watchlist") || JSON.stringify(DEFAULT_WATCHLIST));
+      const rows = await Promise.all(symbols.map(async symbol => {
+        try { return await getQuote(symbol); } catch { return { symbol, unavailable: true }; }
+      }));
+      setWatchlist(rows);
+      setLastUpdated(new Date());
+      setError("");
+    } catch (err) { setError(err.message || "Could not refresh market data."); }
+    finally { setRefreshing(false); setLoading(false); }
   }, []);
 
-  return (
-    <main className="shell">
-      <header className="topbar">
-        <a className="brand" href="/" aria-label="NEVESHA home">
-          <span className="brand-mark">N</span>
-          <span>NEVESHA</span>
-        </a>
-        <div className="topbar-right"><span className="market-dot" /> CLOUD EDITION</div>
+  useEffect(() => { loadMarket(); const id = setInterval(loadMarket, 60000); return () => clearInterval(id); }, [loadMarket]);
+
+  useEffect(() => {
+    let live = true;
+    getQuote(activeSymbol).then(data => { if (live) setActiveQuote(data); }).catch(err => { if (live) setActiveQuote(null); });
+    return () => { live = false; };
+  }, [activeSymbol, lastUpdated]);
+
+  useEffect(() => {
+    if (search.trim().length < 2) { setResults([]); return; }
+    let live = true;
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const response = await fetch(`/api/market/search?q=${encodeURIComponent(search.trim())}`);
+        const data = await response.json();
+        if (live) setResults(data.results || []);
+      } catch { if (live) setResults([]); }
+      finally { if (live) setSearching(false); }
+    }, 320);
+    return () => { live = false; clearTimeout(timer); };
+  }, [search]);
+
+  const addToWatchlist = (symbol) => {
+    const next = [...new Set([...watchlist.map(item => item.symbol), symbol])].slice(0, 20);
+    localStorage.setItem("nevesha-watchlist", JSON.stringify(next));
+    setSearch(""); setResults([]); loadMarket();
+  };
+  const removeFromWatchlist = (symbol) => {
+    const next = watchlist.map(item => item.symbol).filter(item => item !== symbol);
+    localStorage.setItem("nevesha-watchlist", JSON.stringify(next));
+    setWatchlist(current => current.filter(item => item.symbol !== symbol));
+  };
+
+  const chartPoints = activeQuote?.history || [];
+  const positive = Number(activeQuote?.changePercent || 0) >= 0;
+  const movers = useMemo(() => watchlist.filter(item => !item.unavailable).sort((a,b) => (b.changePercent || 0) - (a.changePercent || 0)), [watchlist]);
+
+  return <div className="app-frame">
+    <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
+      <a className="side-brand" href="/"><span className="side-logo">N</span><span>NEVESHA</span></a>
+      <div className="workspace-label">WORKSPACE <ChevronDown size={13}/></div>
+      <nav className="side-nav">
+        <a className="nav-link selected" href="#overview"><LayoutDashboard size={17}/> Overview</a>
+        <a className="nav-link" href="#watchlist"><Star size={17}/> Watchlist</a>
+        <a className="nav-link" href="#markets"><Globe2 size={17}/> Markets</a>
+        <a className="nav-link" href="#movers"><TrendingUp size={17}/> Market movers</a>
+      </nav>
+      <div className="side-bottom">
+        <div className="side-note"><span className="live-indicator"/> MARKET DATA <small>Source availability varies</small></div>
+        <a className="nav-link" href="#settings"><Settings2 size={17}/> Settings</a>
+        {session?.user && <button className="nav-link signout" onClick={() => authClient.signOut()}><LogOut size={17}/> Sign out</button>}
+        <div className="profile-mini"><div className="profile-avatar">{(session?.user?.name || session?.user?.email || "G").slice(0,1).toUpperCase()}</div><div><b>{session?.user?.name || "Guest workspace"}</b><small>{session?.user?.email || "Personal market view"}</small></div></div>
+      </div>
+    </aside>
+
+    <main className="main-area">
+      <header className="main-topbar">
+        <button className="mobile-menu" onClick={() => setMobileNav(!mobileNav)} aria-label="Toggle navigation"><Menu size={20}/></button>
+        <div className="breadcrumb">Workspace <span>/</span> <b>Overview</b></div>
+        <div className="top-actions">
+          <div className="market-status"><i/> MARKET DATA</div>
+          <button className="icon-button" aria-label="Notifications"><Bell size={17}/></button>
+          <button className="top-avatar">{(session?.user?.name || "G").slice(0,1).toUpperCase()}</button>
+        </div>
       </header>
 
-      <section className="hero">
-        <p className="eyebrow">MARKET INTELLIGENCE PLATFORM</p>
-        <h1>A clearer view<br /><em>of every market move.</em></h1>
-        <p className="intro">
-          Your market workspace is taking shape. The cloud services below show
-          whether the application and its database are connected.
-        </p>
-      </section>
+      <div className="dashboard-content" id="overview">
+        <section className="welcome-row">
+          <div><p className="eyebrow">MONDAY, YOUR MARKET BRIEFING</p><h1>Market overview<span>.</span></h1><p className="subheading">A focused view of the markets that matter.</p></div>
+          <button className="refresh-button" onClick={loadMarket} disabled={refreshing}><Activity size={15} className={refreshing ? "spin" : ""}/>{refreshing ? "Refreshing" : "Refresh data"}</button>
+        </section>
 
-      <section className="connection-panel" aria-labelledby="connection-title">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">INFRASTRUCTURE</p>
-            <h2 id="connection-title">Connection status</h2>
+        <section className="index-grid" id="markets">
+          {indexes.map(item => <article className="index-card" key={item.symbol}>
+            <div className="card-top"><span>{item.name}</span><span className="index-market">{item.market}</span></div>
+            <div className="index-price">{item.quote ? item.quote.price.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : "—"}</div>
+            <div className="index-bottom">{item.quote ? <Change value={item.quote.changePercent}/> : <span className="muted">Data unavailable</span>}<span className="index-currency">{item.quote?.currency || ""}</span></div>
+            <MiniChart points={item.quote?.history || []} positive={(item.quote?.changePercent || 0) >= 0}/>
+          </article>)}
+        </section>
+
+        <section className="content-grid">
+          <div className="panel chart-panel">
+            <div className="panel-header"><div><p className="eyebrow">MARKET EXPLORER</p><h2>Price movement</h2></div><div className="chart-symbol">{activeQuote?.shortName || activeSymbol}</div></div>
+            <div className="stock-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search stocks, companies or symbols…" aria-label="Search stocks"/>{search && <button onClick={() => setSearch("")} aria-label="Clear search"><X size={15}/></button>}
+              {search.length >= 2 && <div className="search-results">{searching && <div className="search-hint">Searching markets…</div>}{!searching && results.length === 0 && <div className="search-hint">No matching securities found.</div>}{results.map(result => <button key={result.symbol} onClick={() => { setActiveSymbol(result.symbol); setSearch(""); setResults([]); }}><span><b>{result.symbol}</b><small>{result.name} · {result.exchange}</small></span><Plus size={16} onClick={e => { e.stopPropagation(); addToWatchlist(result.symbol); }}/></button>)}</div>}
+            </div>
+            <div className="quote-heading"><div><div className="quote-price">{activeQuote ? money(activeQuote.price, activeQuote.currency) : "—"}</div><div className="quote-change">{activeQuote ? <><Change value={activeQuote.changePercent}/><span>vs previous close</span></> : <span>Market quote unavailable</span>}</div></div><button className="watch-add" onClick={() => addToWatchlist(activeSymbol)}><Plus size={15}/> Add to watchlist</button></div>
+            <div className="chart-wrap"><PriceChart points={chartPoints} positive={positive}/></div>
+            <div className="chart-axis"><span>OPEN</span><span>INTRADAY</span><span>LATEST</span></div>
+            <div className="chart-stats"><div><small>PREVIOUS CLOSE</small><b>{activeQuote ? money(activeQuote.previousClose, activeQuote.currency) : "—"}</b></div><div><small>DAY HIGH</small><b>{activeQuote ? money(activeQuote.dayHigh, activeQuote.currency) : "—"}</b></div><div><small>DAY LOW</small><b>{activeQuote ? money(activeQuote.dayLow, activeQuote.currency) : "—"}</b></div><div><small>VOLUME</small><b>{compact(activeQuote?.volume)}</b></div></div>
+            <div className="chart-disclaimer">Intraday snapshots · Data supplied by Yahoo Finance. Availability and delay vary by exchange.</div>
           </div>
-          <span className="refresh-label">AUTO-CHECK · 15 SEC</span>
-        </div>
 
-        <div className="service-row">
-          <div className="service-icon render-icon">R</div>
-          <div className="service-copy">
-            <strong>Application server</strong>
-            <span>NEVESHA API · Render</span>
+          <div className="right-column">
+            <section className="panel watch-panel" id="watchlist">
+              <div className="panel-header"><div><p className="eyebrow">YOUR TRACKER</p><h2>Watchlist</h2></div><span className="count-pill">{watchlist.length} / 20</span></div>
+              {loading && watchlist.length === 0 ? <div className="table-empty">Loading watchlist…</div> : watchlist.length === 0 ? <div className="table-empty">Search for a company to add your first stock.</div> : <div className="watch-list">{watchlist.map(item => <div className="watch-row" key={item.symbol}><button className="watch-name" onClick={() => setActiveSymbol(item.symbol)}><b>{item.symbol.replace(".NS","")}</b><small>{item.shortName || (item.symbol.endsWith(".NS") ? "NSE · INDIA" : item.symbol)}</small></button><div className="watch-graph"><MiniChart points={item.history || []} positive={(item.changePercent || 0) >= 0}/></div><div className="watch-value"><b>{item.unavailable ? "—" : money(item.price, item.currency)}</b>{item.unavailable ? <small>Unavailable</small> : <Change value={item.changePercent}/>}</div><button className="remove-watch" onClick={() => removeFromWatchlist(item.symbol)} aria-label={`Remove ${item.symbol}`}><X size={13}/></button></div>)}</div>}
+              <div className="watch-foot"><span>Saved in this browser</span><button onClick={() => document.querySelector(".stock-search input")?.focus()}>Find a stock <ArrowUpRight size={13}/></button></div>
+            </section>
+
+            <section className="panel movers-panel" id="movers">
+              <div className="panel-header"><div><p className="eyebrow">WATCHLIST SNAPSHOT</p><h2>Top movers</h2></div><TrendingUp size={18} className="panel-icon"/></div>
+              {movers.length ? movers.slice(0,4).map(item => <div className="mover-row" key={item.symbol}><span className="mover-symbol">{item.symbol.replace(".NS","")}</span><MiniChart points={item.history || []} positive={(item.changePercent || 0) >= 0}/><Change value={item.changePercent}/></div>) : <div className="table-empty">Mover data will appear when quotes are available.</div>}
+              <p className="movers-caption">Based on your saved watchlist, not the entire exchange.</p>
+            </section>
           </div>
-          <StatusPill value={status.api} />
-        </div>
+        </section>
 
-        <div className="service-row">
-          <div className="service-icon neon-icon">N</div>
-          <div className="service-copy">
-            <strong>Database</strong>
-            <span>PostgreSQL · Neon</span>
-          </div>
-          <StatusPill value={status.database} />
-        </div>
-
-        <div className="panel-foot">
-          <span>{status.schemaReady ? "Database tables are ready." : "Database schema is waiting for a successful connection."}</span>
-          <span>{checkedAt ? `LAST CHECK · ${checkedAt}` : "WAITING FOR FIRST CHECK"}</span>
-        </div>
-      </section>
-
-      <AuthPanel googleOAuthReady={status.googleOAuthReady} />
-
-      <footer className="footer">
-        <span>NEVESHA <span className="muted">/ BUILDING THE FOUNDATION</span></span>
-        <span>MARKET DATA WILL BE LABELLED BY SOURCE AND DELAY</span>
-      </footer>
+        {error && <div className="notice-bar"><CircleHelp size={15}/>{error}</div>}
+        <footer className="dashboard-footer"><span>NEVESHA <i>·</i> MARKET INTELLIGENCE</span><span>{lastUpdated ? `UPDATED ${lastUpdated.toLocaleTimeString()}` : "WAITING FOR DATA"} <i>·</i> DATA MAY BE DELAYED</span></footer>
+      </div>
     </main>
-  );
+  </div>;
 }
+
+export default App;
