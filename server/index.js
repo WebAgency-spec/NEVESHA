@@ -65,9 +65,10 @@ app.get("/api/status", async (_req, res) => {
     schemaReady: database.schemaReady,
     authentication: "better-auth",
     googleOAuthReady: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
-    marketData: "yahoo-finance",
+    marketData: "NEVESHA Rates API · PPAC + Yahoo Finance",
+    ratesApi: "online",
     groqSupport: process.env.GROQ_API_KEY ? "configured" : "needs_setup",
-    commodities: "gold-and-silver-futures"
+    commodities: "gold-and-silver-retail-pending"
   });
 });
 
