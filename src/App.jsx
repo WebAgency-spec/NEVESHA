@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Activity, ArrowDownRight, ArrowUpRight, Bell, Bookmark, ChartNoAxesCombined,
-  ChevronDown, CircleHelp, Clock3, Command, Compass, Globe2, LayoutDashboard,
-  LineChart, LogOut, Menu, Plus, Search, Settings2, Star, TrendingDown,
-  TrendingUp, X
+  Activity, ArrowDownRight, ArrowUpRight, Bell, ChevronDown, CircleHelp, Globe2,
+  LayoutDashboard, LogOut, LockKeyhole, Mail, Menu, Plus, Search, Settings2,
+  Star, TrendingUp, X, ArrowRight, Eye, EyeOff
 } from "lucide-react";
 import { authClient } from "./auth-client.js";
 
@@ -51,8 +50,111 @@ async function getQuote(symbol) {
   return data;
 }
 
+
+const LOGIN_QUOTES = [
+  "Understanding the market begins with understanding the questions to ask.",
+  "Good decisions grow from clear information, not noise.",
+  "You do not need to know everything. You only need to keep learning.",
+  "The first step toward confidence is understanding what you are looking at.",
+  "Markets move every day. Your knowledge can grow every day, too.",
+  "A little clarity can make a complicated world feel simpler.",
+  "Learn at your own pace. Your financial knowledge is your own journey."
+];
+
+function AuthScreen() {
+  const [quoteIndex, setQuoteIndex] = useState(0);
+  const [mode, setMode] = useState("signin");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    const timer = setInterval(() => setQuoteIndex(index => (index + 1) % LOGIN_QUOTES.length), 6500);
+    return () => clearInterval(timer);
+  }, []);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const result = mode === "signin"
+        ? await authClient.signIn.email({ email, password, callbackURL: "/" })
+        : await authClient.signUp.email({ name, email, password, callbackURL: "/" });
+      if (result?.error) throw new Error(result.error.message || "Authentication failed. Please try again.");
+      setMessage(mode === "signin" ? "Signed in. Loading your workspace…" : "Account created. Loading your workspace…");
+    } catch (err) {
+      setError(err.message || "Something went wrong. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const googleSignIn = async () => {
+    setBusy(true); setError("");
+    try {
+      const result = await authClient.signIn.social({ provider: "google", callbackURL: "/" });
+      if (result?.error) throw new Error(result.error.message || "Google sign-in could not start.");
+    } catch (err) {
+      setError(err.message || "Google sign-in could not start.");
+      setBusy(false);
+    }
+  };
+
+  return <main className="auth-page">
+    <section className="auth-story">
+      <a className="auth-brand" href="/"><span className="auth-brand-mark">N</span> NEVESHA</a>
+      <div className="story-center">
+        <span className="story-kicker"><i/> A CLEARER VIEW OF THE MARKETS</span>
+        <div className="quote-stage" key={quoteIndex}>
+          <span className="quote-mark">“</span>
+          <h1>{LOGIN_QUOTES[quoteIndex]}</h1>
+          <div className="quote-rule"/>
+          <span className="quote-caption">A little clarity goes a long way.</span>
+        </div>
+      </div>
+      <div className="story-bottom"><span>MARKET INTELLIGENCE, MADE CLEAR.</span><span>01 — 07</span></div>
+      <div className="story-orbit orbit-one"/><div className="story-orbit orbit-two"/>
+    </section>
+
+    <section className="auth-panel">
+      <div className="auth-panel-inner">
+        <div className="auth-mobile-brand"><span className="auth-brand-mark">N</span> NEVESHA</div>
+        <div className="auth-heading">
+          <span className="auth-eyebrow">{mode === "signin" ? "YOUR MARKET WORKSPACE" : "GET STARTED WITH NEVESHA"}</span>
+          <h2>{mode === "signin" ? "Welcome back." : "Create your account."}</h2>
+          <p>{mode === "signin" ? "Sign in to continue exploring the markets." : "A clearer way to understand the markets starts here."}</p>
+        </div>
+
+        <button className="google-button" onClick={googleSignIn} disabled={busy}>
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.48-4.73 7.18l7.62 5.91c4.45-4.1 7.15-10.15 7.15-17.56z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.2A23.9 23.9 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.89l-7.62-5.91c-2.12 1.42-4.84 2.27-8.28 2.27-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+          Continue with Google
+        </button>
+
+        <div className="auth-divider"><span/> <small>OR CONTINUE WITH EMAIL</small> <span/></div>
+
+        <form className="auth-form" onSubmit={submit}>
+          {mode === "signup" && <label>Your name<div className="auth-input"><Mail size={16}/><input value={name} onChange={e => setName(e.target.value)} placeholder="Your name" autoComplete="name" required/></div></label>}
+          <label>Email address<div className="auth-input"><Mail size={16}/><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required/></div></label>
+          <label>Password<div className="auth-input"><LockKeyhole size={16}/><input type={showPassword ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters" autoComplete={mode === "signin" ? "current-password" : "new-password"} minLength={8} required/><button type="button" className="password-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={16}/> : <Eye size={16}/>}</button></div></label>
+          {error && <p className="auth-feedback error">{error}</p>}
+          {message && <p className="auth-feedback success">{message}</p>}
+          <button className="auth-submit" type="submit" disabled={busy}>{busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"} <ArrowRight size={16}/></button>
+        </form>
+
+        <p className="auth-switch">{mode === "signin" ? "New to NEVESHA?" : "Already have an account?"} <button onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(""); setMessage(""); }}>{mode === "signin" ? "Create an account" : "Sign in"}</button></p>
+        <p className="auth-terms">By continuing, you agree to use NEVESHA as an educational market-information platform. Market data may be delayed.</p>
+      </div>
+      <div className="auth-panel-footer"><span>© 2026 NEVESHA</span><span>BUILT FOR CLARITY</span></div>
+    </section>
+  </main>;
+}
+
 function App() {
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
   const [indexes, setIndexes] = useState([]);
   const [watchlist, setWatchlist] = useState([]);
   const [activeSymbol, setActiveSymbol] = useState("RELIANCE.NS");
@@ -123,6 +225,9 @@ function App() {
   const chartPoints = activeQuote?.history || [];
   const positive = Number(activeQuote?.changePercent || 0) >= 0;
   const movers = useMemo(() => watchlist.filter(item => !item.unavailable).sort((a,b) => (b.changePercent || 0) - (a.changePercent || 0)), [watchlist]);
+
+  if (isPending) return <div className="auth-loading"><span className="auth-brand-mark">N</span><p>Preparing your NEVESHA workspace…</p></div>;
+  if (!session) return <AuthScreen />;
 
   return <div className="app-frame">
     <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
