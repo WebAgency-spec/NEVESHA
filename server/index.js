@@ -194,7 +194,7 @@ async function yahooBenchmark(symbol) {
 }
 
 async function bhavflowMetalRates() {
-  const response = await fetch("https://bhavflow.com/data/bhavflow-daily-rates.json", {
+  const response = await fetch("https://bhavflow.com/open-data/bhavflow-daily-rates.json", {
     headers: { "Accept": "application/json" }, signal: AbortSignal.timeout(9000)
   });
   if (!response.ok) throw new Error(`Bhavflow returned HTTP ${response.status}`);
