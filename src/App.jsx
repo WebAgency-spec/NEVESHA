@@ -340,6 +340,7 @@ function App() {
   };
   const [indexes, setIndexes] = useState([]);
   const [commodities, setCommodities] = useState([]);
+  const [usdInr, setUsdInr] = useState(null);
   const [watchlist, setWatchlist] = useState([]);
   const [activeSymbol, setActiveSymbol] = useState("RELIANCE.NS");
   const [activeQuote, setActiveQuote] = useState(null);
@@ -363,7 +364,10 @@ function App() {
       setIndexes(indexData);
       const commodityData = await Promise.all([{symbol:"GC=F",name:"Gold futures",market:"GLOBAL · USD / TROY OZ"},{symbol:"SI=F",name:"Silver futures",market:"GLOBAL · USD / TROY OZ"}].map(async item => { try { return { ...item, quote: await getQuote(item.symbol) }; } catch { return { ...item, quote: null }; } }));
       setCommodities(commodityData);
-      const symbols = JSON.parse(localStorage.getItem("nevesha-watchlist") || JSON.stringify(DEFAULT_WATCHLIST));
+      try { const fx = await getQuote("USDINR=X"); setUsdInr(fx.price); } catch { setUsdInr(null); }
+      const savedSymbols = JSON.parse(localStorage.getItem("nevesha-watchlist") || "[]");
+      const symbols = [...new Set([...DEFAULT_WATCHLIST, ...savedSymbols])].slice(0, 20);
+      localStorage.setItem("nevesha-watchlist", JSON.stringify(symbols));
       const rows = await Promise.all(symbols.map(async symbol => {
         try { return await getQuote(symbol); } catch { return { symbol, unavailable: true }; }
       }));
@@ -463,7 +467,7 @@ function App() {
           </article>)}
         </section>
 
-        <section className="commodity-section" id="commodities"><div className="commodity-heading"><div><p className="eyebrow">GLOBAL COMMODITIES</p><h2>Precious metals & materials</h2></div><span>Market-linked futures · USD</span></div><div className="commodity-grid">{commodities.map(item => <article className="commodity-card" key={item.symbol}><div><span>{item.name}</span><small>{item.market}</small></div><strong>{item.quote ? item.quote.price.toLocaleString("en-US",{maximumFractionDigits:2}) : "—"}</strong><div>{item.quote ? <Change value={item.quote.changePercent}/> : <span className="muted">Quote unavailable</span>}<small>{item.quote?.currency || "USD"}</small></div></article>)}<article className="commodity-card diamond-card"><div><span>Diamonds</span><small>GLOBAL · PRICE GUIDANCE</small></div><strong>Price varies</strong><p>No single live spot price. Valuation depends on cut, colour, clarity, carat, certification and market.</p><a href="https://www.gia.edu/diamond-quality-factor" target="_blank" rel="noreferrer">Understand diamond grading ↗</a></article></div><p className="commodity-footnote">Gold and silver futures are indicative global benchmarks, not local jewellery retail prices. Quotes may be delayed. Diamond values are not represented as live exchange prices.</p></section>
+        <section className="commodity-section" id="commodities"><div className="commodity-heading"><div><p className="eyebrow">GLOBAL COMMODITIES</p><h2>Precious metals & materials</h2></div><span>Market-linked futures · USD</span></div><div className="commodity-grid">{commodities.map(item => <article className="commodity-card" key={item.symbol}><div><span>{item.name}</span><small>{item.market}</small></div><strong>{item.quote ? item.quote.price.toLocaleString("en-US",{maximumFractionDigits:2}) : "—"}</strong><div>{item.quote ? <Change value={item.quote.changePercent}/> : <span className="muted">Quote unavailable</span>}<small>{item.quote?.currency || "USD"}{usdInr && item.quote ? ` · ≈ ₹${(item.quote.price * usdInr).toLocaleString("en-IN",{maximumFractionDigits:0})}/oz` : ""}</small></div></article>)}<article className="commodity-card diamond-card"><div><span>Diamonds</span><small>GLOBAL · PRICE GUIDANCE</small></div><strong>Price varies</strong><p>No single live spot price. Valuation depends on cut, colour, clarity, carat, certification and market.</p><a href="https://www.gia.edu/diamond-quality-factor" target="_blank" rel="noreferrer">Understand diamond grading ↗</a></article></div><p className="commodity-footnote">Gold and silver futures are indicative global benchmarks, not local jewellery retail prices. Quotes may be delayed. Diamond values are not represented as live exchange prices.</p></section>
 
         <section className="content-grid">
           <div className="panel chart-panel">
