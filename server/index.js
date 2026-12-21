@@ -22,6 +22,41 @@ app.use(express.json({ limit: "20kb" }));
 
 app.get("/api/health", (_req, res) => res.status(200).json({ status: "ok", service: "nevesha-api" }));
 
+const supportWindows = new Map();
+function supportRateLimit(req, res, next) {
+  const key = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+  const now = Date.now(); const windowMs = 60_000; const current = supportWindows.get(key) || { start: now, count: 0 };
+  if (now - current.start > windowMs) { current.start = now; current.count = 0; }
+  current.count += 1; supportWindows.set(key, current);
+  if (current.count > 12) return res.status(429).json({ error: "NEO is taking a short pause. Please try again in a minute." });
+  next();
+}
+
+app.post("/api/support/chat", supportRateLimit, async (req, res) => {
+  const message = typeof req.body?.message === "string" ? req.body.message.trim().slice(0, 700) : "";
+  if (!message) return res.status(400).json({ error: "Please enter a question." });
+  try {
+    const session = await auth.api.getSession({ headers: req.headers });
+    if (!session?.user) return res.status(401).json({ error: "Please sign in to use NEO AI support." });
+    if (!process.env.GROQ_API_KEY) return res.status(503).json({ error: "NEO AI is not configured yet. Built-in help is still available." });
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST", headers: { "Authorization": `Bearer ${process.env.GROQ_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: process.env.GROQ_MODEL || "openai/gpt-oss-20b", temperature: 0.4, max_tokens: 450, messages: [
+        { role: "system", content: "You are NEO, the friendly text-only educational guide inside NEVESHA, a market information and financial learning platform. Use plain language, short helpful answers and examples. Never claim to execute trades, access private account data, or know live prices unless supplied in the question. Do not give personalized investment recommendations, price predictions, or pressure users to buy/sell. Explain uncertainty and encourage learning. NEVESHA practice money is fictional. Never ask for passwords, API keys, OTPs, or payment details. No voice or audio features." },
+        { role: "user", content: message }
+      ] }), signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) return res.status(response.status === 429 ? 429 : 502).json({ error: "NEO AI is temporarily unavailable. Try the built-in help prompts." });
+    const payload = await response.json();
+    const reply = payload.choices?.[0]?.message?.content;
+    if (typeof reply !== "string" || !reply.trim()) throw new Error("Empty AI response");
+    res.json({ reply: reply.trim().slice(0, 3500), provider: "Groq" });
+  } catch (error) {
+    console.error("NEO support request failed:", error.message);
+    res.status(502).json({ error: "NEO could not reach its AI service. Please try again." });
+  }
+});
+
 app.get("/api/status", async (_req, res) => {
   const database = await getDatabaseStatus();
   res.json({
