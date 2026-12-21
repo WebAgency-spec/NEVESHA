@@ -138,31 +138,17 @@ app.get("/api/market/quote", async (req, res) => {
 
 const dailyPriceCache = new Map();
 const DAILY_PRICE_CITIES = ["Hyderabad", "Delhi", "Mumbai", "Bengaluru", "Chennai", "Kolkata", "Pune", "Ahmedabad"];
+const PPAC_CITY_KEYS = { Delhi: "delhi", Mumbai: "mumbai", Chennai: "chennai", Kolkata: "kolkata" };
+const DAILY_CACHE_MS = 10 * 60_000;
 
-async function apiMitraJson(endpoint) {
-  const headers = { "Accept": "application/json" };
-  if (process.env.APIMITRA_API_KEY) {
-    headers.Authorization = `Bearer ${process.env.APIMITRA_API_KEY}`;
-    headers["x-api-key"] = process.env.APIMITRA_API_KEY;
-  }
-  const response = await fetch(`https://api.apimitra.in${endpoint}`, { headers, signal: AbortSignal.timeout(9000) });
-  if (!response.ok) throw new Error(`API Mitra returned HTTP ${response.status}`);
+async function ppacFuelPrices() {
+  const response = await fetch("https://india-petroleum-api.vercel.app/v1/prices/latest", {
+    headers: { "Accept": "application/json" }, signal: AbortSignal.timeout(9000)
+  });
+  if (!response.ok) throw new Error(`PPAC fuel source returned HTTP ${response.status}`);
   const payload = await response.json();
-  if (payload?.status && payload.status !== "ok") throw new Error(payload.message || `API Mitra status: ${payload.status}`);
+  if (payload?.success !== true || !payload?.data || !payload?.meta) throw new Error("PPAC fuel source returned an invalid response");
   return payload;
-}
-
-function firstPriceRow(payload) {
-  if (payload?.price && typeof payload.price === "object") return payload.price;
-  if (Array.isArray(payload?.data)) return payload.data[0] || null;
-  if (payload?.data && typeof payload.data === "object") return payload.data;
-  return payload || null;
-}
-
-function priceValue(value) {
-  const raw = value && typeof value === "object" ? value.price : value;
-  const parsed = Number(raw);
-  return raw != null && raw !== "" && Number.isFinite(parsed) ? parsed : null;
 }
 
 async function yahooBenchmark(symbol) {
@@ -175,61 +161,88 @@ async function yahooBenchmark(symbol) {
   return { symbol, price, currency: meta.currency || "USD", changePct: previous ? ((price - previous) / previous) * 100 : 0, fetchedAt: new Date().toISOString(), provider: "Yahoo Finance" };
 }
 
-app.get("/api/daily-prices", async (req, res) => {
-  const requestedCity = String(req.query.city || "Hyderabad").trim().toLowerCase();
-  const city = DAILY_PRICE_CITIES.find(value => value.toLowerCase() === requestedCity);
-  if (!city) return res.status(400).json({ error: "Choose a supported city." });
-  const cacheKey = city.toLowerCase();
-  const cached = dailyPriceCache.get(cacheKey);
-  if (cached && Date.now() - cached.time < 10 * 60_000) return res.json(cached.data);
+async function buildDailyPrices(city) {
+  const cached = dailyPriceCache.get(city.toLowerCase());
+  if (cached && Date.now() - cached.time < DAILY_CACHE_MS) return cached.data;
 
-  const tasks = await Promise.allSettled([
-    apiMitraJson(`/fuel?city=${encodeURIComponent(city)}`),
-    apiMitraJson(`/commodities?metal=gold&city=${encodeURIComponent(city)}`),
-    apiMitraJson(`/commodities?metal=silver&city=${encodeURIComponent(city)}`),
-    yahooBenchmark("TIO=F"),
-    yahooBenchmark("HG=F"),
-    yahooBenchmark("CL=F")
+  const [fuelResult, ironResult, copperResult, oilResult] = await Promise.allSettled([
+    ppacFuelPrices(), yahooBenchmark("TIO=F"), yahooBenchmark("HG=F"), yahooBenchmark("CL=F")
   ]);
-  const [fuelResult, goldResult, silverResult, ironResult, copperResult, oilResult] = tasks;
-  const fuelRow = fuelResult.status === "fulfilled" ? firstPriceRow(fuelResult.value) : null;
-  const goldRow = goldResult.status === "fulfilled" ? firstPriceRow(goldResult.value) : null;
-  const silverRow = silverResult.status === "fulfilled" ? firstPriceRow(silverResult.value) : null;
-  const fuel = fuelRow ? {
-    petrol: priceValue(fuelRow.petrol) == null ? null : { price: priceValue(fuelRow.petrol), unit: fuelRow.petrol?.unit || "per_litre", changePct: Number(fuelRow.petrol?.change_pct || 0) },
-    diesel: priceValue(fuelRow.diesel) == null ? null : { price: priceValue(fuelRow.diesel), unit: fuelRow.diesel?.unit || "per_litre", changePct: Number(fuelRow.diesel?.change_pct || 0) },
-    updatedAt: fuelRow.updated_at || (fuelResult.status === "fulfilled" ? fuelResult.value.fetched_at : null)
+  const fuelPayload = fuelResult.status === "fulfilled" ? fuelResult.value : null;
+  const fuelKey = PPAC_CITY_KEYS[city];
+  const fuel = fuelPayload && fuelKey ? {
+    petrol: { price: Number(fuelPayload.data.petrol?.[fuelKey]), unit: "per_litre" },
+    diesel: { price: Number(fuelPayload.data.diesel?.[fuelKey]), unit: "per_litre" },
+    date: fuelPayload.data.date,
+    attribution: fuelPayload.meta.attribution,
+    sourceUrl: "https://ppac.gov.in/"
   } : null;
-  const gold = goldRow && priceValue(goldRow.price) != null ? {
-    price: priceValue(goldRow.price), unit: goldRow.unit || "per_gram_24k",
-    changePct: Number(goldRow.change_pct || 0), details: goldRow.details || {},
-    updatedAt: goldRow.updated_at || null
-  } : null;
-  const silver = silverRow && priceValue(silverRow.price) != null ? {
-    price: priceValue(silverRow.price), unit: silverRow.unit || "unit_not_specified",
-    changePct: Number(silverRow.change_pct || 0), updatedAt: silverRow.updated_at || null
-  } : null;
+  if (fuel && (!Number.isFinite(fuel.petrol.price) || !Number.isFinite(fuel.diesel.price))) {
+    fuel.petrol.price = null; fuel.diesel.price = null;
+  }
   const data = {
     city,
     fetchedAt: new Date().toISOString(),
-    fuel, gold, silver,
+    fuel,
+    gold: null,
+    silver: null,
     benchmarks: [
       { name: "Iron ore", category: "62% Fe · global benchmark", quote: ironResult.status === "fulfilled" ? ironResult.value : null, unit: "USD / dry metric ton" },
       { name: "Copper", category: "COMEX futures", quote: copperResult.status === "fulfilled" ? copperResult.value : null, unit: "USD / lb" },
       { name: "Crude oil", category: "WTI futures", quote: oilResult.status === "fulfilled" ? oilResult.value : null, unit: "USD / barrel" }
     ],
     providerStatus: {
-      fuel: fuelResult.status === "fulfilled" ? (fuel ? "ok" : "empty response") : fuelResult.reason?.message || "unavailable",
-      gold: goldResult.status === "fulfilled" ? (gold ? "ok" : "empty response") : goldResult.reason?.message || "unavailable",
-      silver: silverResult.status === "fulfilled" ? (silver ? "ok" : "empty response") : silverResult.reason?.message || "unavailable",
+      fuel: fuelResult.status === "rejected" ? fuelResult.reason?.message || "unavailable" : fuelKey ? "ok" : "PPAC metro table does not publish this city",
+      gold: "not connected · retail gold rates require a separate verified source",
+      silver: "not connected · retail silver rates require a separate verified source",
       ironOre: ironResult.status === "fulfilled" ? "ok" : ironResult.reason?.message || "unavailable",
       copper: copperResult.status === "fulfilled" ? "ok" : copperResult.reason?.message || "unavailable",
       crudeOil: oilResult.status === "fulfilled" ? "ok" : oilResult.reason?.message || "unavailable"
     },
-    sources: { localRates: "API Mitra · city-wise daily data", globalBenchmarks: "Yahoo Finance · futures data" }
+    sources: {
+      fuel: "PPAC · Petroleum Planning & Analysis Cell, Government of India · four metro cities only",
+      globalBenchmarks: "Yahoo Finance · futures data; may be delayed",
+      metals: "Not connected yet · no retail values are estimated"
+    }
   };
-  dailyPriceCache.set(cacheKey, { time: Date.now(), data });
-  res.json(data);
+  dailyPriceCache.set(city.toLowerCase(), { time: Date.now(), data });
+  return data;
+}
+
+async function dailyPricesHandler(req, res) {
+  const requestedCity = String(req.query.city || "Hyderabad").trim().toLowerCase();
+  const city = DAILY_PRICE_CITIES.find(value => value.toLowerCase() === requestedCity);
+  if (!city) return res.status(400).json({ error: "Choose a supported city." });
+  try {
+    const data = await buildDailyPrices(city);
+    res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+    res.json(data);
+  } catch (error) {
+    console.error("NEVESHA rates fetch failed:", error.message);
+    res.status(502).json({ error: "Rates are temporarily unavailable. Please try again shortly." });
+  }
+}
+
+app.get("/api/daily-prices", dailyPricesHandler);
+app.get("/api/rates", dailyPricesHandler);
+app.get("/api/rates/fuel", async (req, res) => {
+  const proxy = { ...res, json: (data) => res.json({ city: data.city, fuel: data.fuel, providerStatus: { fuel: data.providerStatus.fuel }, source: data.sources.fuel, fetchedAt: data.fetchedAt }) };
+  await dailyPricesHandler(req, proxy);
+});
+app.get("/api/rates/metals", async (req, res) => {
+  const requestedCity = String(req.query.city || "Hyderabad").trim().toLowerCase();
+  const city = DAILY_PRICE_CITIES.find(value => value.toLowerCase() === requestedCity);
+  if (!city) return res.status(400).json({ error: "Choose a supported city." });
+  const data = await buildDailyPrices(city);
+  res.json({ city, gold: data.gold, silver: data.silver, providerStatus: { gold: data.providerStatus.gold, silver: data.providerStatus.silver }, source: data.sources.metals, fetchedAt: data.fetchedAt });
+});
+app.get("/api/rates/commodities", async (req, res) => {
+  const data = await buildDailyPrices("Hyderabad");
+  res.json({ benchmarks: data.benchmarks, providerStatus: { ironOre: data.providerStatus.ironOre, copper: data.providerStatus.copper, crudeOil: data.providerStatus.crudeOil }, source: data.sources.globalBenchmarks, fetchedAt: data.fetchedAt });
+});
+app.get("/api/rates/status", async (req, res) => {
+  const data = await buildDailyPrices("Hyderabad");
+  res.json({ service: "NEVESHA Rates API", status: "online", cacheTtlSeconds: DAILY_CACHE_MS / 1000, providers: data.providerStatus, fetchedAt: data.fetchedAt });
 });
 app.use("/api", (_req, res) => res.status(404).json({ error: "API route not found" }));
 app.use(express.static(distDir));
